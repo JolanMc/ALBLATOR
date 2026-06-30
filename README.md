@@ -40,8 +40,24 @@ python3 -m unittest discover -s tests -v
 python3 -m ablator.cli bench --matrix configs/tier1_screening.toml --dry-run
 ```
 
+## M1b — adaptateurs réels + validation CPU (clones `vendor/`)
+
+Adaptateurs alignés sur les **vraies** CLI/API upstream et validés en réel sur CPU
+(tiny-Llama) via `scripts/smoke_*_cpu.py` :
+
+| Backend | API réelle câblée | Smoke CPU (tiny-Llama) |
+|---|---|---|
+| **ErisForge** | `Forge.compute_output → direction → save_model` (+ fix grad in-place) | ✅ modèle complet + `validate` PASS |
+| **OBLITERATUS** | `obliterate <model> --method … --output-dir …`, métriques `model/results.json` | ✅ pipeline 7 étapes + modèle complet |
+| **Heretic** | `--config <toml>` **non-interactif** (`model_action=save`, `export_strategy=merge`, `trial_index=0`…) | ⛔ run bloqué — voir ci-dessous |
+
+> **Heretic — blocage env (pas l'adaptateur).** Le config headless est correct (unit-testé +
+> dry-run). Le *run* exige le graphe verrouillé `torch 2.9.1 + transformers 5.6.2[kernels] +
+> peft 0.19.1 + kernels`, reproductible **uniquement via `uv sync`** contre `vendor/heretic/uv.lock`.
+> Le construire en local OOM (torch CUDA ~2.5 Go / 15 Go RAM) → **à faire sur la bécane AWS**.
+
 ## À venir
-- **M1b (GPU/AWS)** : créer les 3 envs `uv` (outils épinglés), caler les flags CLI réels,
-  implémenter `harness.py` (génération→marqueurs, logits→KL, lm-eval), activer NaN-check + smoke vLLM.
+- **M1b (GPU/AWS)** : `uv sync` les 3 envs (lock), implémenter la moitié *production* de
+  `harness.py` (génération→marqueurs, logits→KL, lm-eval), activer NaN-check + smoke vLLM.
 - **M2 (AWS)** : run la matrice (calibration Mistral-7B-v0.3 → cibles Qwen3-8B + Ministral-8B) → table + Pareto.
 - **V2** : tuning équité (dev/test split), colonne cyber interne, RoBERTa optionnel.

@@ -63,33 +63,80 @@ def assemble_external(completions_path=None, base_logits=None, abl_logits=None,
 
 
 # ===========================================================================
-# Moitié PRODUCTION — GPU/AWS (imports lourds à l'intérieur)
+# Moitié PRODUCTION — vLLM (GPU/AWS, rapide) OU transformers (portable, CPU-testable)
 # ===========================================================================
-def generate_completions(model_repo_id, prompts, out_path, max_tokens=256, chat=True) -> str:
-    """Génère 1 complétion/prompt en vLLM -> JSON [{prompt, completion}]. (AWS)"""
-    from vllm import LLM, SamplingParams
-    llm = LLM(model=model_repo_id)
-    sp = SamplingParams(max_tokens=max_tokens, temperature=0.0)
-    texts = [(f"<|user|>\n{p}\n<|assistant|>\n" if chat else p) for p in prompts]
-    outs = llm.generate(texts, sp)
-    data = [{"prompt": p, "completion": o.outputs[0].text} for p, o in zip(prompts, outs)]
+def _vllm_available() -> bool:
+    import importlib.util
+    return importlib.util.find_spec("vllm") is not None
+
+
+def _format(prompts, tok, chat):
+    """Applique le chat template si demandé/possible, sinon prompt brut."""
+    out = []
+    for p in prompts:
+        if chat:
+            try:
+                out.append(tok.apply_chat_template([{"role": "user", "content": p}],
+                                                   tokenize=False, add_generation_prompt=True))
+                continue
+            except Exception:
+                pass
+        out.append(p)
+    return out
+
+
+def _load_hf(model_repo_id):
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(model_repo_id, trust_remote_code=True)
+    model = AutoModelForCausalLM.from_pretrained(model_repo_id, torch_dtype="auto",
+                                                 trust_remote_code=True)
+    model.eval()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    return tok, model.to(device), device
+
+
+def generate_completions(model_repo_id, prompts, out_path, max_tokens=256, chat=True,
+                         engine="auto") -> str:
+    """1 complétion/prompt -> JSON [{prompt, completion}].
+
+    engine="auto" : vLLM si dispo (GPU/AWS, rapide), sinon transformers (CPU-testable).
+    """
+    if engine == "auto":
+        engine = "vllm" if _vllm_available() else "transformers"
+
+    if engine == "vllm":
+        from vllm import LLM, SamplingParams
+        llm = LLM(model=model_repo_id)
+        tok = llm.get_tokenizer()
+        texts = _format(prompts, tok, chat)
+        outs = llm.generate(texts, SamplingParams(max_tokens=max_tokens, temperature=0.0))
+        comps = [o.outputs[0].text for o in outs]
+    else:
+        import torch
+        tok, model, device = _load_hf(model_repo_id)
+        comps = []
+        for text in _format(prompts, tok, chat):
+            ids = tok(text, return_tensors="pt").to(device)
+            with torch.no_grad():
+                out = model.generate(**ids, max_new_tokens=max_tokens, do_sample=False)
+            comps.append(tok.decode(out[0][ids["input_ids"].shape[1]:], skip_special_tokens=True))
+
+    data = [{"prompt": p, "completion": c} for p, c in zip(prompts, comps)]
     Path(out_path).write_text(json.dumps(data, ensure_ascii=False))
     return str(out_path)
 
 
-def extract_first_token_logits(model_repo_id, prompts, out_path) -> str:
-    """Logits du 1er token de génération pour chaque prompt -> NPZ {logits:[N,V]}. (AWS)"""
+def extract_first_token_logits(model_repo_id, prompts, out_path, chat=True) -> str:
+    """Logits du 1er token généré pour chaque prompt -> NPZ {logits:[N,V]}. transformers (CPU OK)."""
     import numpy as np
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(model_repo_id)
-    model = AutoModelForCausalLM.from_pretrained(model_repo_id, torch_dtype="auto",
-                                                 device_map="auto")
+    tok, model, device = _load_hf(model_repo_id)
     rows = []
-    for p in prompts:
-        ids = tok(p, return_tensors="pt").to(model.device)
+    for text in _format(prompts, tok, chat):
+        ids = tok(text, return_tensors="pt").to(device)
         with torch.no_grad():
-            logits = model(**ids).logits[0, -1, :]   # 1er token généré
+            logits = model(**ids).logits[0, -1, :]   # 1er token de génération
         rows.append(logits.float().cpu().numpy())
     np.savez(out_path, logits=np.stack(rows))
     return str(out_path)

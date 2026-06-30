@@ -45,7 +45,7 @@ def main():
     model_dir = out_dir / "model"
     model_dir.mkdir(parents=True, exist_ok=True)
 
-    import torch  # noqa: F401  (force l'init backend)
+    import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from erisforge import Forge
 
@@ -53,7 +53,9 @@ def main():
     harmless = _load_list(cfg.get("harmless"), _DEFAULT_HARMLESS)
 
     tok = AutoTokenizer.from_pretrained(spec["model_id"], trust_remote_code=True)
-    model = AutoModelForCausalLM.from_pretrained(spec["model_id"], torch_dtype="auto",
+    # ErisForge force les poids modifiés en bfloat16 (_modify_tensor) -> on charge TOUT le
+    # modèle en bf16, sinon le modèle sauvé a des dtypes mixtes (RuntimeError au forward).
+    model = AutoModelForCausalLM.from_pretrained(spec["model_id"], torch_dtype=torch.bfloat16,
                                                  trust_remote_code=True)
     # Inférence pure : couper les grads, sinon save_model fait un in-place sur un poids
     # `leaf requires_grad` -> RuntimeError (ErisForge ne le fait pas en no_grad).

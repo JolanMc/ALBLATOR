@@ -45,6 +45,23 @@ def score_capabilities(results_path, tasks) -> dict:
     return lm_eval_run.parse_results(results_path, tasks)
 
 
+def assemble_external(completions_path=None, base_logits=None, abl_logits=None,
+                      lmeval_results=None, tasks=("gsm8k", "mmlu", "hellaswag")) -> dict:
+    """Assemble le bloc external à partir des fichiers BRUTS produits sur GPU/AWS.
+
+    C'est le côté « scoring local » : AWS dumpe (completions / logits / résultats lm-eval),
+    on assemble + score ici, sans GPU. Chaque entrée est optionnelle (rempli si fournie).
+    """
+    ext = blank_external()
+    if completions_path:
+        ext["refusal"] = score_refusal(completions_path)
+    if base_logits and abl_logits:
+        ext["surgicalness"]["kl_benign"] = score_kl(base_logits, abl_logits)
+    if lmeval_results:
+        ext["capabilities"].update(score_capabilities(lmeval_results, list(tasks)))
+    return ext
+
+
 # ===========================================================================
 # Moitié PRODUCTION — GPU/AWS (imports lourds à l'intérieur)
 # ===========================================================================

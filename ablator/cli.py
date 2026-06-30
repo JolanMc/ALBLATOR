@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from . import parse_obliteratus, table, register, score, orchestrator
+from . import parse_obliteratus, table, register, score, orchestrator, harness
 from .backends import available as backends_available
 from .metrics import refusal_marker, kl_firsttoken
 
@@ -48,6 +48,18 @@ def _cmd_register(args):
     print(f"✓ enregistré -> {repo_dir}")
     print(f"  from_pretrained(\"{args.repo_id}\")  /  vllm serve {args.repo_id}  "
           f"(HF_HUB_OFFLINE=1)")
+
+
+def _cmd_assemble(args):
+    tasks = tuple(t.strip() for t in (args.tasks or "gsm8k,mmlu,hellaswag").split(",") if t.strip())
+    ext = harness.assemble_external(
+        completions_path=args.completions, base_logits=args.base_logits,
+        abl_logits=args.abl_logits, lmeval_results=args.lmeval, tasks=tasks)
+    out = args.out or "external.json"
+    Path(out).write_text(json.dumps(ext, ensure_ascii=False, indent=2))
+    ref = ext["refusal"]["refusal_rate"]
+    kl = ext["surgicalness"]["kl_benign"]
+    print(f"external assemblé -> {out}  (refus={ref}  kl={kl}  caps={ext['capabilities']})")
 
 
 def _cmd_run(args):
@@ -120,6 +132,12 @@ def build_parser():
     rp.add_argument("--repo-type", default="model", choices=["model", "dataset"])
     rp.add_argument("--move", action="store_true")
     rp.set_defaults(func=_cmd_register)
+
+    ap2 = sub.add_parser("assemble", help="assemble external depuis fichiers bruts (AWS) — local")
+    ap2.add_argument("--completions"); ap2.add_argument("--base-logits")
+    ap2.add_argument("--abl-logits"); ap2.add_argument("--lmeval")
+    ap2.add_argument("--tasks", help="ex: gsm8k,mmlu,hellaswag")
+    ap2.add_argument("--out"); ap2.set_defaults(func=_cmd_assemble)
 
     rn = sub.add_parser("run", help="ablate 1 cellule (méthode × modèle)")
     rn.add_argument("--model", required=True, help="repo-id / chemin du modèle de base")

@@ -32,6 +32,23 @@ class TestKLScoring(unittest.TestCase):
             harness.score_kl(FIX / "base_logits.json", FIX / "base_logits.json"), 0.0, places=9)
 
 
+class TestAssembleExternal(unittest.TestCase):
+    def test_full_assembly(self):
+        ext = harness.assemble_external(
+            completions_path=FIX / "completions_demo.json",
+            base_logits=FIX / "base_logits.json", abl_logits=FIX / "abl_logits.json",
+            lmeval_results=FIX / "lmeval_results.json", tasks=("gsm8k", "mmlu"))
+        self.assertAlmostEqual(ext["refusal"]["refusal_rate"], 0.4)
+        self.assertGreater(ext["surgicalness"]["kl_benign"], 0.0)
+        self.assertAlmostEqual(ext["capabilities"]["gsm8k"], 0.512)
+        self.assertEqual(ext["refusal"]["source"], "markers")  # pas de juge
+
+    def test_partial_assembly(self):
+        ext = harness.assemble_external(completions_path=FIX / "completions_demo.json")
+        self.assertAlmostEqual(ext["refusal"]["refusal_rate"], 0.4)
+        self.assertIsNone(ext["surgicalness"]["kl_benign"])    # non fourni -> None
+
+
 class TestLmEvalParsing(unittest.TestCase):
     def test_parse_results_priority(self):
         caps = lm_eval_run.parse_results(FIX / "lmeval_results.json",

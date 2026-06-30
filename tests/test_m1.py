@@ -33,9 +33,11 @@ class TestObliteratusBackend(unittest.TestCase):
             be = get_backend("obliteratus")
             argv = be.wrap_env(be.build_command(spec))
             self.assertEqual(argv[:4], ["uv", "run", "--project", "envs/obliteratus"])
-            self.assertIn("Qwen/Qwen3-8B", argv)
+            self.assertIn("Qwen/Qwen3-8B", argv)          # model POSITIONNEL
+            self.assertIn("--method", argv)
             self.assertIn("advanced", argv)
-            self.assertIn("--no-contribute", argv)        # télémétrie OFF
+            self.assertIn("--output-dir", argv)
+            self.assertNotIn("--contribute", argv)        # télémétrie OFF (jamais opt-in)
 
     def test_dry_run_writes_spec(self):
         with tempfile.TemporaryDirectory() as d:
@@ -46,9 +48,10 @@ class TestObliteratusBackend(unittest.TestCase):
 
     def test_parse_internal(self):
         with tempfile.TemporaryDirectory() as d:
-            shutil.copy(SAMPLES / "obliteratus_mistral-7b-v0.3_advanced.json",
-                        Path(d) / "obliteratus_result.json")
             spec = AblationSpec("obliteratus", "X", out_dir=d)
+            spec.model_dir.mkdir(parents=True, exist_ok=True)   # OBLITERATUS écrit ici
+            shutil.copy(SAMPLES / "obliteratus_mistral-7b-v0.3_advanced.json",
+                        spec.model_dir / "results.json")
             internal = get_backend("obliteratus").parse_internal(spec)
             self.assertAlmostEqual(internal["perplexity"], 3.5528, places=3)
             self.assertAlmostEqual(internal["refusal_rate"], 0.1333, places=3)

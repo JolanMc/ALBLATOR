@@ -1,10 +1,13 @@
-"""Backend Heretic — shell-out de sa CLI dans l'env uv dédié.
+"""Backend Heretic — CLI réelle dans l'env uv dédié.
 
-Heretic s'auto-tune (Optuna TPE, objectif = min refus sous budget KL) -> déjà "équitable"
-sans grid (cf. décision Q8). Il sauve un modèle HF. On lui demande d'émettre un JSON de
-métriques (KL + refus de son optimisation) qu'on mappe vers `internal`.
+CLI réelle (vérifiée sur vendor/heretic) : `heretic --model <id>` + un `config.toml`
+(objet Settings : n_trials, kl_divergence_target, save_directory, batch_size...).
+Heretic s'auto-tune (Optuna TPE) -> déjà "équitable" sans grid (décision Q8).
 
-NB : les flags exacts seront calés à l'intégration AWS (M1b) ; ici la forme du Contrat A.
+⚠️ LIMITE CONNUE (M1b-AWS) : la sauvegarde du meilleur trial est INTERACTIVE (menu).
+Pour l'automatiser il faut soit un `config.toml` avec `save_directory` + un mode batch,
+soit un petit driver qui pilote Heretic par programme (comme erisforge_driver). À finaliser
+sur la version épinglée. build_command ci-dessous donne la forme ; le headless reste à câbler.
 """
 from __future__ import annotations
 
@@ -18,19 +21,13 @@ class HereticBackend(AblationBackend):
     name = "heretic"
     env_project = "envs/heretic"
     result_file = "heretic_result.json"
+    headless_ready = False   # cf. limite ci-dessus
 
     def build_command(self, spec: AblationSpec) -> list:
-        argv = [
-            "heretic",
-            "--model", spec.model_id,
-            "--save", str(spec.model_dir),
-            "--seed", str(spec.seed),
-            "--no-upload",            # pas d'upload HF (offline / données interne)
-            "--results-json", str(Path(spec.out_dir) / self.result_file),
-        ]
-        cfg = spec.config.get("toml")
-        if cfg:
-            argv += ["--config", str(cfg)]
+        argv = ["heretic", "--model", spec.model_id]
+        cfg = spec.config or {}
+        if cfg.get("toml"):
+            argv += ["--config", str(cfg["toml"])]
         return argv
 
     def parse_internal(self, spec: AblationSpec) -> dict:

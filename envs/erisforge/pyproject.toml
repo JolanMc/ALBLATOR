@@ -1,0 +1,12 @@
+# Env uv ISOLÉ du backend ErisForge (lib). L'orchestrateur lance le driver maison :
+# `uv run --project envs/erisforge python .../drivers/erisforge_driver.py spec.json`.
+[project]
+name = "ablator-env-erisforge"
+version = "0"
+requires-python = ">=3.10"
+dependencies = [
+    "erisforge",        # À PINNER (==1.1.0 ?) sur AWS
+    "torch",
+    "transformers",
+    "accelerate",
+]

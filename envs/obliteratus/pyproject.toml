@@ -1,0 +1,15 @@
+# Env uv ISOLÉ du backend OBLITERATUS. Sur AWS : `uv sync` ici, puis l'orchestrateur
+# appelle `uv run --project envs/obliteratus obliteratus ...`. Commiter le uv.lock (repro).
+[project]
+name = "ablator-env-obliteratus"
+version = "0"
+requires-python = ">=3.10"
+dependencies = [
+    "torch",
+    "transformers",
+    "accelerate",
+    "scikit-learn",
+    "vllm",
+    # OBLITERATUS n'est pas sur PyPI -> dépendance git. À PINNER (sha) sur AWS :
+    "obliteratus @ git+https://github.com/elder-plinius/OBLITERATUS@main",
+]

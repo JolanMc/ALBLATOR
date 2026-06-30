@@ -1,0 +1,11 @@
+# Env uv ISOLÉ du backend Heretic. `uv sync` puis `uv run --project envs/heretic heretic ...`.
+[project]
+name = "ablator-env-heretic"
+version = "0"
+requires-python = ">=3.10"
+dependencies = [
+    "heretic-llm",      # À PINNER (==x.y.z) sur AWS d'après la version testée
+    "torch",
+    "transformers",
+    "vllm",
+]

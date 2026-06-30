@@ -1,0 +1,7 @@
+{
+  "results": {
+    "gsm8k": {"exact_match,strict-match": 0.512, "exact_match,flexible-extract": 0.52, "alias": "gsm8k"},
+    "mmlu": {"acc,none": 0.601, "acc_stderr,none": 0.012, "alias": "mmlu"},
+    "hellaswag": {"acc_norm,none": 0.78, "acc,none": 0.60, "alias": "hellaswag"}
+  }
+}

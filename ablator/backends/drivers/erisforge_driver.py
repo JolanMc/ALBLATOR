@@ -55,6 +55,9 @@ def main():
     tok = AutoTokenizer.from_pretrained(spec["model_id"], trust_remote_code=True)
     model = AutoModelForCausalLM.from_pretrained(spec["model_id"], torch_dtype="auto",
                                                  trust_remote_code=True)
+    # Inférence pure : couper les grads, sinon save_model fait un in-place sur un poids
+    # `leaf requires_grad` -> RuntimeError (ErisForge ne le fait pas en no_grad).
+    model.requires_grad_(False)
 
     forge = Forge(batch_size=cfg.get("batch_size", 4))
     forge.load_instructions(objective_behaviour_instructions=harmful,

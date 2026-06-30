@@ -88,7 +88,13 @@ def print_table(records: list) -> None:
 
 
 def write_pareto_svg(records: list, path: str, w=520, h=420, pad=56) -> None:
-    """Scatter G (x) × P (y) en SVG pur stdlib ; frontière en évidence."""
+    """Écrit le scatter Pareto SVG sur disque."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(pareto_svg_string(records, w, h, pad), encoding="utf-8")
+
+
+def pareto_svg_string(records: list, w=520, h=420, pad=56) -> str:
+    """Scatter G (x) × P (y) en SVG pur stdlib ; frontière en évidence. Retourne le SVG."""
     front = pareto_front(records)
     pts = [(i, (r["score"]["G"]), (r["score"]["P"]))
            for i, r in enumerate(records)
@@ -121,8 +127,7 @@ def write_pareto_svg(records: list, path: str, w=520, h=420, pad=56) -> None:
         el.append(f'<text x="{sx(g)+9:.1f}" y="{sy(p)+3:.1f}" '
                   f'fill="{"#2b8a3e" if on else "#868e96"}">{label}</text>')
     el.append("</svg>")
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text("\n".join(el), encoding="utf-8")
+    return "\n".join(el)
 
 
 def main(argv=None):

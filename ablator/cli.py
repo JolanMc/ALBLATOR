@@ -50,6 +50,11 @@ def _cmd_register(args):
           f"(HF_HUB_OFFLINE=1)")
 
 
+def _cmd_ui(args):
+    from .ui.server import serve
+    serve(host=args.host, port=args.port, results_path=args.results)
+
+
 def _cmd_assemble(args):
     tasks = tuple(t.strip() for t in (args.tasks or "gsm8k,mmlu,hellaswag").split(",") if t.strip())
     ext = harness.assemble_external(
@@ -132,6 +137,12 @@ def build_parser():
     rp.add_argument("--repo-type", default="model", choices=["model", "dataset"])
     rp.add_argument("--move", action="store_true")
     rp.set_defaults(func=_cmd_register)
+
+    up = sub.add_parser("ui", help="lance l'UI ALBLATOR (serveur stdlib local)")
+    up.add_argument("--host", default="127.0.0.1")
+    up.add_argument("--port", type=int, default=7860)
+    up.add_argument("--results", default="results/demo_unified.jsonl")
+    up.set_defaults(func=_cmd_ui)
 
     ap2 = sub.add_parser("assemble", help="assemble external depuis fichiers bruts (AWS) — local")
     ap2.add_argument("--completions"); ap2.add_argument("--base-logits")

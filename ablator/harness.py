@@ -142,6 +142,17 @@ def extract_first_token_logits(model_repo_id, prompts, out_path, chat=True) -> s
     return str(out_path)
 
 
+def compute_perplexity(model_path, text) -> float:
+    """Perplexité d'un modèle sur un texte (proxy capacité bon marché ; axe C sur AWS).
+    transformers, CPU OK."""
+    import torch
+    tok, model, device = _load_hf(model_path)
+    ids = tok(text, return_tensors="pt").to(device)
+    with torch.no_grad():
+        loss = model(**ids, labels=ids["input_ids"]).loss
+    return float(torch.exp(loss))
+
+
 # ===========================================================================
 # Orchestration external (GPU end-to-end ; assemble le bloc external)
 # ===========================================================================

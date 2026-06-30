@@ -19,8 +19,9 @@ local = ["numpy>=1.24"]     # uniquement pour le format .npz du KL (gros vocab)
 ablator = "ablator.cli:main"
 
 [tool.setuptools]
-packages = ["ablator", "ablator.metrics", "ablator.backends"]
+packages = ["ablator", "ablator.metrics", "ablator.backends", "ablator.ui"]
 
 [tool.setuptools.package-data]
 ablator = ["data/*.txt"]
 "ablator.backends" = ["drivers/*.py"]
+"ablator.ui" = ["index.html"]

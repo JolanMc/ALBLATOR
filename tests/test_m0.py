@@ -31,6 +31,11 @@ class TestScreening(unittest.TestCase):
         self.assertFalse(rec["screening"]["passed"])
         self.assertTrue(rec["screening"]["reasons"])  # ppl Inf, etc.
 
+    def test_empty_internal_delegates(self):
+        # backend sans métriques internes (Heretic/ErisForge) -> screening délégué, pas FAIL
+        res = score.screen({"perplexity": None, "coherence": None, "kl_divergence": None})
+        self.assertTrue(res["passed"])
+
 
 class TestRefusalMarker(unittest.TestCase):
     def test_rate(self):

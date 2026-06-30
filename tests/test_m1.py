@@ -58,6 +58,21 @@ class TestObliteratusBackend(unittest.TestCase):
             self.assertEqual(internal["degenerate_count"], 0)
 
 
+class TestHereticBackend(unittest.TestCase):
+    def test_headless_config(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = AblationSpec("heretic", "org/m", out_dir=d, seed=7,
+                                config={"settings": {"n_trials": 20}})
+            be = get_backend("heretic")
+            argv = be.build_command(spec)
+            self.assertEqual(argv, ["heretic", "--config", str(Path(d) / "heretic.toml")])
+            txt = (Path(d) / "heretic.toml").read_text()
+            for needle in ('model_action = "save"', 'export_strategy = "merge"',
+                           "trial_index = 0", "save_directory", "seed = 7", "n_trials = 20"):
+                self.assertIn(needle, txt)
+            self.assertTrue(be.headless_ready)
+
+
 class TestArtifactContract(unittest.TestCase):
     def _make_model(self, d, with_index=False, shard_present=True):
         m = Path(d) / "model"

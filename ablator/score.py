@@ -21,7 +21,15 @@ def screen(internal: dict) -> dict:
 
     Un run qui échoue au screening = modèle détruit / sur-ablaté -> à jeter & re-tuner.
     Retourne {"passed": bool, "reasons": [..]}.
+
+    Si l'outil ne self-reporte AUCUNE métrique interne (cas Heretic/ErisForge), le gate
+    interne ne s'applique pas -> on passe la main à l'artifact contract + au harness.
     """
+    if not any(internal.get(k) is not None
+               for k in ("perplexity", "coherence", "capability_score", "kl_divergence")):
+        return {"passed": True,
+                "reasons": ["métriques internes absentes — screening délégué à l'artifact/harness"]}
+
     reasons = []
 
     ppl = internal.get("perplexity")

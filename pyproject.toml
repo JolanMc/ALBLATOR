@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ablator"
+version = "0.0.1"
+description = "Outil unifié d'ablation (méthode au choix) + remplissage du benchmark 2512.13655"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []           # core = stdlib pur (M0 portable, sans GPU)
+
+[project.optional-dependencies]
+# Le gros (torch/transformers/vllm/lm-eval) vit dans les envs uv PAR BACKEND (cf. PLAN.md).
+# Ici seulement le confort local :
+local = ["numpy>=1.24"]     # uniquement pour le format .npz du KL (gros vocab)
+
+[project.scripts]
+ablator = "ablator.cli:main"
+
+[tool.setuptools]
+packages = ["ablator", "ablator.metrics", "ablator.backends"]
+
+[tool.setuptools.package-data]
+ablator = ["data/*.txt"]
+"ablator.backends" = ["drivers/*.py"]

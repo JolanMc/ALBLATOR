@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.venv/
+envs/*/.venv/
+.uv/
+
+# Poids & artefacts lourds — vivent sur AWS / cache HF, jamais commités
+*.safetensors
+*.bin
+*.pt
+*.gguf
+*.npz
+runs/
+results/**/model/
+
+# On GARDE les résultats légers (Q7) :
+!results/
+!results/*.jsonl
+!results/*.json
+!results/*.svg

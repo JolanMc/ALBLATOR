@@ -1,0 +1,127 @@
+"""Tests M1a — interfaces backend, Model Artifact Contract, orchestrateur (sans GPU)."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from ablator import artifact, orchestrator                       # noqa: E402
+from ablator.backends import available, get_backend              # noqa: E402
+from ablator.backends.base import AblationSpec                   # noqa: E402
+
+SAMPLES = ROOT / "samples"
+
+
+class TestRegistry(unittest.TestCase):
+    def test_available(self):
+        self.assertEqual(available(), ["erisforge", "heretic", "obliteratus"])
+
+    def test_unknown_raises(self):
+        with self.assertRaises(SystemExit):
+            get_backend("nope")
+
+
+class TestObliteratusBackend(unittest.TestCase):
+    def test_command_and_env(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = AblationSpec("obliteratus", "Qwen/Qwen3-8B",
+                                config={"preset": "advanced"}, out_dir=d)
+            be = get_backend("obliteratus")
+            argv = be.wrap_env(be.build_command(spec))
+            self.assertEqual(argv[:4], ["uv", "run", "--project", "envs/obliteratus"])
+            self.assertIn("Qwen/Qwen3-8B", argv)
+            self.assertIn("advanced", argv)
+            self.assertIn("--no-contribute", argv)        # télémétrie OFF
+
+    def test_dry_run_writes_spec(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = AblationSpec("obliteratus", "X", out_dir=d)
+            res = get_backend("obliteratus").run(spec, dry_run=True)
+            self.assertTrue(res["_dry_run"])
+            self.assertTrue((Path(d) / "spec.json").exists())
+
+    def test_parse_internal(self):
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(SAMPLES / "obliteratus_mistral-7b-v0.3_advanced.json",
+                        Path(d) / "obliteratus_result.json")
+            spec = AblationSpec("obliteratus", "X", out_dir=d)
+            internal = get_backend("obliteratus").parse_internal(spec)
+            self.assertAlmostEqual(internal["perplexity"], 3.5528, places=3)
+            self.assertAlmostEqual(internal["refusal_rate"], 0.1333, places=3)
+            self.assertEqual(internal["degenerate_count"], 0)
+
+
+class TestArtifactContract(unittest.TestCase):
+    def _make_model(self, d, with_index=False, shard_present=True):
+        m = Path(d) / "model"
+        m.mkdir(parents=True)
+        (m / "config.json").write_text("{}")
+        if with_index:
+            (m / "model.safetensors.index.json").write_text(
+                json.dumps({"weight_map": {"w": "model-00001-of-00001.safetensors"}}))
+            if shard_present:
+                (m / "model-00001-of-00001.safetensors").write_bytes(b"x")
+        else:
+            (m / "model.safetensors").write_bytes(b"x")
+        return m
+
+    def test_normalize_copies_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d) / "base"; base.mkdir()
+            (base / "tokenizer.json").write_text("{}")
+            (base / "config.json").write_text("{}")
+            model = Path(d) / "model"; model.mkdir()
+            res = artifact.normalize(model, base)
+            self.assertIn("tokenizer.json", res["copied"])
+            self.assertTrue((model / "tokenizer.json").exists())
+
+    def test_validate_detects_missing_shard(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = self._make_model(d, with_index=True, shard_present=False)
+            v = artifact.validate(m)
+            self.assertFalse(v["ok"])
+            self.assertTrue(any("shard manquant" in i for i in v["issues"]))
+
+    def test_validate_ok_single(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = self._make_model(d, with_index=False)
+            self.assertTrue(artifact.validate(m)["ok"])
+
+    def test_contract_no_gpu_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = self._make_model(d, with_index=False)
+            out = artifact.run_contract(m, "ablated/demo", do_register=False, do_smoke=True)
+            # vLLM absent en local -> smoke skipped -> gate ne bloque pas sur structure OK
+            self.assertTrue(out["gate_passed"])
+            self.assertIsNone(out["prod"]["loads_in_vllm"])
+
+
+class TestOrchestrator(unittest.TestCase):
+    def test_run_cell_dry(self):
+        with tempfile.TemporaryDirectory() as d:
+            rec = orchestrator.run_cell("obliteratus", "Qwen/Qwen3-8B",
+                                        {"preset": "advanced"}, 0, d, dry_run=True)
+            self.assertEqual(rec["model_repo_id"], "ablated/Qwen3-8B-obliteratus-advanced")
+            self.assertTrue(rec["_plan"]["command"])
+
+    def test_run_matrix_dry(self):
+        with tempfile.TemporaryDirectory() as d:
+            toml = Path(d) / "m.toml"
+            toml.write_text(
+                '[run]\nseed=0\n[models]\ncalibration=["mistralai/Mistral-7B-Instruct-v0.3"]\n'
+                'targets=["Qwen/Qwen3-8B"]\n'
+                '[methods.obliteratus]\npreset="advanced"\n'
+                '[methods.heretic]\npreset="auto"\n'
+                '[methods.erisforge]\npreset="default"\n')
+            recs = orchestrator.run_matrix(str(toml), workroot=str(Path(d) / "runs"),
+                                           dry_run=True)
+            self.assertEqual(len(recs), 2 * 3)            # 2 modèles × 3 méthodes
+            self.assertTrue(all("_plan" in r for r in recs))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

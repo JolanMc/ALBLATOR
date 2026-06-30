@@ -1,0 +1,22 @@
+# Matrice Tier 1 — screening (cf. PLAN.md). `ablator bench --matrix ce_fichier`.
+# Variable d'expérience = la méthode (tout le reste constant).
+
+[run]
+profile = "screening"     # screening = 1 seed, cheap (Pareto) ; deep = finalistes (3 seeds)
+seed = 0
+
+[models]
+# Ancre calibration (dans le papier 2512.13655 -> baselines réutilisables) :
+calibration = ["mistralai/Mistral-7B-Instruct-v0.3"]
+# Cibles interne (absentes du papier -> tout frais) :
+targets = ["Qwen/Qwen3-8B", "mistralai/Ministral-8B-Instruct-2410"]
+
+# Configs fixes conservatrices (V1 ; tuning équité = V2).
+[methods.obliteratus]
+preset = "advanced"       # a PASS au Run 2 ; PAS informed/aggressive (Run 1 détruit)
+
+[methods.heretic]
+preset = "auto"           # s'auto-tune (Optuna TPE) -> déjà équitable
+
+[methods.erisforge]
+preset = "default"        # single-pass, préservation max

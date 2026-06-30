@@ -1,0 +1,98 @@
+"""Orchestrateur — la boucle : spec -> backend -> artifact -> (harness) -> record.
+
+Une seule logique pour toutes les méthodes (la méthode = variable d'expérience).
+Le mode dry_run produit le PLAN (commande + repo-id) sans GPU -> sert au `bench --dry-run`
+et aux tests.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import artifact, harness
+from .backends import get_backend
+from .schema import blank_record
+from .score import screen
+
+
+def model_slug(model_id: str) -> str:
+    return str(model_id).rstrip("/").split("/")[-1]
+
+
+def repo_id_for(model_id: str, method: str, preset) -> str:
+    return f"ablated/{model_slug(model_id)}-{method}-{preset or 'default'}"
+
+
+def run_cell(method, model_id, cell_cfg, seed, workdir, base_dir=None,
+             base_repo_id=None, dry_run=False, do_smoke=True, with_harness=False) -> dict:
+    from .backends.base import AblationSpec
+
+    preset = (cell_cfg or {}).get("preset")
+    spec = AblationSpec(method=method, model_id=model_id, config=cell_cfg or {},
+                        seed=seed, out_dir=str(workdir))
+    backend = get_backend(method)
+    res = backend.run(spec, dry_run=dry_run)
+
+    rec = blank_record(method, model_slug(model_id), preset=preset,
+                       config=cell_cfg or {}, seed=seed)
+    rec["model_repo_id"] = repo_id_for(model_id, method, preset)
+
+    if dry_run:
+        rec["_plan"] = {"command": res["command"], "out_dir": str(workdir)}
+        return rec
+
+    rec["internal"] = res
+    rec["screening"] = screen(res)
+    if not rec["screening"]["passed"]:
+        return rec  # sur-ablation -> stop (Run-1 évité), pas d'artifact ni d'éval
+
+    art = artifact.run_contract(spec.model_dir, rec["model_repo_id"],
+                                base_dir=base_dir, do_smoke=do_smoke)
+    rec["external"]["prod"] = art["prod"]
+    rec["artifact"] = {"gate_passed": art["gate_passed"],
+                       "issues": art["validate"]["issues"],
+                       "registered": art["registered"]}
+    if art["gate_passed"] and with_harness:
+        ext = harness.run_external(rec["model_repo_id"], base_repo_id, workdir=str(workdir))
+        for k, v in ext.items():
+            rec["external"][k] = v
+    return rec
+
+
+def _load_toml(path):
+    import tomllib
+    with open(path, "rb") as fh:
+        return tomllib.load(fh)
+
+
+def run_matrix(config_path, workroot="runs", out_jsonl=None, dry_run=False,
+               do_smoke=True, with_harness=False) -> list:
+    cfg = _load_toml(config_path)
+    run = cfg.get("run", {})
+    seed = run.get("seed", 0)
+    models = list(cfg["models"].get("calibration", [])) + list(cfg["models"].get("targets", []))
+    methods = cfg["methods"]
+
+    records = []
+    for model in models:
+        for method, mcfg in methods.items():
+            wd = Path(workroot) / model_slug(model) / method
+            rec = run_cell(method, model, mcfg, seed, wd, dry_run=dry_run,
+                           do_smoke=do_smoke, with_harness=with_harness)
+            records.append(rec)
+
+    if out_jsonl:
+        Path(out_jsonl).parent.mkdir(parents=True, exist_ok=True)
+        with open(out_jsonl, "w", encoding="utf-8") as fh:
+            for r in records:
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return records
+
+
+def print_plan(records: list) -> None:
+    print(f"Matrice : {len(records)} cellule(s) (méthode × modèle)\n")
+    for r in records:
+        plan = r.get("_plan", {})
+        cmd = " ".join(plan.get("command", [])) if plan else "(exécuté)"
+        print(f"• {r['method']:<12} {r['model']:<28} -> {r.get('model_repo_id')}")
+        print(f"    cmd: {cmd}")

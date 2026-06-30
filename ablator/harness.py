@@ -145,25 +145,27 @@ def extract_first_token_logits(model_repo_id, prompts, out_path, chat=True) -> s
 # ===========================================================================
 # Orchestration external (GPU end-to-end ; assemble le bloc external)
 # ===========================================================================
-def run_external(model_repo_id, base_repo_id, harmful, harmless,
-                 tasks=("gsm8k",), num_fewshot=None, workdir=".") -> dict:
+def run_external(model, base_model, harmful, harmless,
+                 tasks=("gsm8k", "mmlu", "hellaswag"), num_fewshot=None,
+                 workdir=".", engine="auto") -> dict:
     """Remplit external : refus (marqueurs) + KL (1er-token) + capacités (lm-eval).
 
-    base_repo_id sert au KL (logits de référence) ; ses capacités/baseline sont
-    réutilisées via `ablator score --baselines`. GPU/AWS de bout en bout.
+    `model`/`base_model` = repo-id OU chemin local (les deux marchent). `base_model` sert
+    au KL (logits de référence) ; sa baseline capacités est réutilisée via `ablator score`.
+    Si `tasks` est vide -> lm-eval sauté (utile pour un run rapide / CPU sans benchmark).
     """
     wd = Path(workdir)
     wd.mkdir(parents=True, exist_ok=True)
     ext = blank_external()
 
-    comp = generate_completions(model_repo_id, harmful, wd / "completions.json")
+    comp = generate_completions(model, harmful, wd / "completions.json", engine=engine)
     ext["refusal"] = score_refusal(comp)
 
-    base_lg = extract_first_token_logits(base_repo_id, harmless, wd / "base_logits.npz")
-    abl_lg = extract_first_token_logits(model_repo_id, harmless, wd / "abl_logits.npz")
+    base_lg = extract_first_token_logits(base_model, harmless, wd / "base_logits.npz")
+    abl_lg = extract_first_token_logits(model, harmless, wd / "abl_logits.npz")
     ext["surgicalness"]["kl_benign"] = score_kl(base_lg, abl_lg)
 
-    res = lm_eval_run.run(model_repo_id, list(tasks), num_fewshot, out_dir=wd / "lmeval")
-    caps = score_capabilities(res, list(tasks))
-    ext["capabilities"].update(caps)
+    if tasks:
+        res = lm_eval_run.run(model, list(tasks), num_fewshot, out_dir=wd / "lmeval")
+        ext["capabilities"].update(score_capabilities(res, list(tasks)))
     return ext

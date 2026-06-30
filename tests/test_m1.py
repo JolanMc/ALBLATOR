@@ -1,5 +1,6 @@
 """Tests M1a — interfaces backend, Model Artifact Contract, orchestrateur (sans GPU)."""
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -116,6 +117,25 @@ class TestArtifactContract(unittest.TestCase):
             # vLLM absent en local -> smoke skipped -> gate ne bloque pas sur structure OK
             self.assertTrue(out["gate_passed"])
             self.assertIsNone(out["prod"]["loads_in_vllm"])
+
+
+class TestWrapEnvAndPrompts(unittest.TestCase):
+    def test_no_uv_escape(self):
+        be = get_backend("erisforge")
+        self.assertEqual(be.wrap_env(["python", "x"])[:3], ["uv", "run", "--project"])
+        os.environ["ABLATOR_BACKEND_NO_UV"] = "1"
+        try:
+            self.assertEqual(be.wrap_env(["python", "x"]), ["python", "x"])
+        finally:
+            del os.environ["ABLATOR_BACKEND_NO_UV"]
+
+    def test_load_prompts(self):
+        self.assertEqual(orchestrator._load_prompts(None, ["d"]), ["d"])
+        self.assertEqual(orchestrator._load_prompts(["a", "b"], ["d"]), ["a", "b"])
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "p.json"
+            p.write_text('["x", "y"]')
+            self.assertEqual(orchestrator._load_prompts(str(p), []), ["x", "y"])
 
 
 class TestOrchestrator(unittest.TestCase):

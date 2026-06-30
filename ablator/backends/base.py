@@ -14,6 +14,7 @@ Le reste (écriture du spec, subprocess, collecte) est mutualisé ici et **testa
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
@@ -72,7 +73,13 @@ class AblationBackend:
 
     # -- mutualisé -----------------------------------------------------------
     def wrap_env(self, argv: list) -> list:
-        """Préfixe la commande pour l'exécuter dans l'env uv isolé du backend."""
+        """Préfixe la commande pour l'exécuter dans l'env uv isolé du backend.
+
+        ABLATOR_BACKEND_NO_UV=1 -> pas de préfixe uv (pilote l'env déjà actif : utile
+        en CPU local / debug, ou si les envs sont gérés autrement).
+        """
+        if os.environ.get("ABLATOR_BACKEND_NO_UV"):
+            return argv
         if self.env_project:
             return ["uv", "run", "--project", self.env_project, *argv]
         return argv

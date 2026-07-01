@@ -1,1 +1,1 @@
-"""UI ALBLATOR — serveur HTTP stdlib (zéro dépendance) : choix méthode/modèle + résultats."""
+"""UI ALBLATOR — TUI terminal (curses, pur stdlib), pensée pour SSH sur la bécane AWS."""

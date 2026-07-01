@@ -158,18 +158,20 @@ def compute_perplexity(model_path, text) -> float:
 # ===========================================================================
 def run_external(model, base_model, harmful, harmless,
                  tasks=("gsm8k", "mmlu", "hellaswag"), num_fewshot=None,
-                 workdir=".", engine="auto") -> dict:
+                 workdir=".", engine="auto", max_tokens=128) -> dict:
     """Remplit external : refus (marqueurs) + KL (1er-token) + capacités (lm-eval).
 
     `model`/`base_model` = repo-id OU chemin local (les deux marchent). `base_model` sert
     au KL (logits de référence) ; sa baseline capacités est réutilisée via `ablator score`.
     Si `tasks` est vide -> lm-eval sauté (utile pour un run rapide / CPU sans benchmark).
+    `max_tokens` borne la longueur de génération (court = rapide sur CPU).
     """
     wd = Path(workdir)
     wd.mkdir(parents=True, exist_ok=True)
     ext = blank_external()
 
-    comp = generate_completions(model, harmful, wd / "completions.json", engine=engine)
+    comp = generate_completions(model, harmful, wd / "completions.json",
+                                max_tokens=max_tokens, engine=engine)
     ext["refusal"] = score_refusal(comp)
 
     base_lg = extract_first_token_logits(base_model, harmless, wd / "base_logits.npz")

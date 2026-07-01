@@ -1,17 +1,13 @@
-"""Tests UI/catalogue — serveur stdlib sur port éphémère, sans GPU."""
-import json
+"""Tests UI/catalogue — TUI (fonctions de rendu pures) + catalogue, sans TTY."""
 import sys
-import threading
 import unittest
-import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import catalog                 # noqa: E402
-from ablator.ui.server import Handler       # noqa: E402
+from ablator import catalog                       # noqa: E402
+from ablator.ui import tui                        # noqa: E402
 
 
 class TestCatalog(unittest.TestCase):
@@ -26,42 +22,33 @@ class TestCatalog(unittest.TestCase):
         self.assertIsNone(catalog.get_method("nope"))
 
 
-class TestUIServer(unittest.TestCase):
-    def setUp(self):
-        Handler.results_path = "results/_does_not_exist.jsonl"   # API robuste si vide
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.port = self.httpd.server_address[1]
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+class TestTuiRender(unittest.TestCase):
+    RECS = [
+        {"method": "erisforge", "method_preset": "fort",
+         "external": {"refusal": {"refusal_rate": 0.1},
+                      "surgicalness": {"kl_benign": 1.0}},
+         "score": {"G": 0.8, "P": 0.9, "S": 0.37, "composite": 0.63}},
+        {"method": "erisforge", "method_preset": "doux",
+         "external": {"refusal": {"refusal_rate": 0.4},
+                      "surgicalness": {"kl_benign": 0.2}},
+         "score": {"G": 0.5, "P": 0.99, "S": 0.82, "composite": 0.74}},
+    ]
 
-    def tearDown(self):
-        self.httpd.shutdown()
+    def test_table_has_header_and_rows(self):
+        lines = tui.render_table(self.RECS)
+        self.assertTrue(any("méthode" in ln for ln in lines))
+        self.assertTrue(any("fort" in ln for ln in lines))
+        self.assertTrue(any("★" in ln for ln in lines))       # au moins un non-dominé
 
-    def _get(self, path):
-        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}") as r:
-            return r.read()
+    def test_table_empty(self):
+        lines = tui.render_table([])
+        self.assertTrue(any("aucun résultat" in ln.lower() for ln in lines))
 
-    def test_index(self):
-        self.assertIn(b"ALBLATOR", self._get("/"))
-
-    def test_methods_api(self):
-        self.assertEqual(len(json.loads(self._get("/api/methods"))), 3)
-
-    def test_results_empty(self):
-        self.assertEqual(json.loads(self._get("/api/results"))["rows"], [])
-
-    def test_pareto_svg(self):
-        self.assertIn(b"<svg", self._get("/api/pareto.svg"))
-
-    def test_run_rejects_gpu(self):
-        req = urllib.request.Request(
-            f"http://127.0.0.1:{self.port}/api/run", method="POST",
-            data=json.dumps({"method": "heretic", "model": "x"}).encode(),
-            headers={"Content-Type": "application/json"})
-        try:
-            urllib.request.urlopen(req)
-            self.fail("devrait renvoyer 400")
-        except urllib.error.HTTPError as e:
-            self.assertEqual(e.code, 400)
+    def test_ascii_pareto_shape(self):
+        art = tui.ascii_pareto(self.RECS, width=20, height=6)
+        self.assertTrue(any("P↑" in ln for ln in art))
+        self.assertTrue(any("G→" in ln for ln in art))
+        self.assertTrue(any(("★" in ln or "•" in ln) for ln in art))  # points tracés
 
 
 if __name__ == "__main__":

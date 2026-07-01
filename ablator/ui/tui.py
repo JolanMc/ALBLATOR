@@ -1,0 +1,169 @@
+"""TUI ALBLATOR — interface terminal (curses, pur stdlib), pensée pour SSH sur la bécane.
+
+Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), lancer une ablation
+(R), recharger (L), quitter (Q). Panneau droit : table comparative + Pareto ASCII.
+
+Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables sans TTY.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from .. import catalog
+from ..table import load_jsonl, pareto_front
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_records(path):
+    p = Path(path)
+    return load_jsonl(str(p)) if p.exists() else []
+
+
+def _f(x, n=3):
+    if x is None:
+        return "—"
+    return f"{x:.{n}f}" if isinstance(x, (int, float)) else str(x)
+
+
+def render_table(records: list) -> list:
+    """Lignes ASCII de la table comparative (★ = frontière de Pareto)."""
+    front = pareto_front(records)
+    hdr = f'  {"méthode":<22}{"refus":>6}{"KL":>7}{"G":>6}{"P":>6}{"S":>6}{"score":>8}'
+    lines = [hdr, "-" * len(hdr)]
+    if not records:
+        lines.append("  (aucun résultat — appuie sur R pour lancer une ablation)")
+        return lines
+    order = sorted(range(len(records)),
+                   key=lambda i: (records[i].get("score") or {}).get("composite") or -1,
+                   reverse=True)
+    for i in order:
+        r = records[i]
+        ext, sc = r.get("external", {}), r.get("score") or {}
+        ref = (ext.get("refusal") or {}).get("refusal_rate")
+        kl = (ext.get("surgicalness") or {}).get("kl_benign")
+        name = str(r.get("method_preset") or r.get("method"))[:22]
+        star = "★" if i in front else " "
+        lines.append(f'{star} {name:<22}{_f(ref, 2):>6}{_f(kl, 2):>7}'
+                     f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("S")):>6}'
+                     f'{_f(sc.get("composite")):>8}')
+    return lines
+
+
+def ascii_pareto(records: list, width=30, height=9) -> list:
+    """Scatter ASCII G (x) × P (y). ★ = non dominé. Coin haut-droit = idéal."""
+    front = pareto_front(records)
+    pts = [(i, (r.get("score") or {}).get("G"), (r.get("score") or {}).get("P"))
+           for i, r in enumerate(records)]
+    pts = [(i, g, p) for i, g, p in pts if g is not None and p is not None]
+    grid = [[" "] * width for _ in range(height)]
+    for i, g, p in pts:
+        x = max(0, min(width - 1, int(g * (width - 1))))
+        y = max(0, min(height - 1, int((1 - p) * (height - 1))))
+        grid[y][x] = "★" if i in front else "•"
+    out = ["  P↑ capacités préservées"]
+    out += ["  |" + "".join(row) for row in grid]
+    out.append("  +" + "-" * width + " G→ refus levés")
+    return out
+
+
+# --------------------------------------------------------------------------
+def _run_ablation(stdscr, method, model, results_path):
+    import curses
+    curses.def_prog_mode()
+    curses.endwin()
+    venv = ROOT / f".venv-{method['env']}" / "bin" / "python"
+    py = str(venv) if venv.exists() else sys.executable
+    env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"])
+    print(f"\n▶ Ablation {method['name']} sur {model['name']} (env {method['env']})…\n")
+    try:
+        subprocess.run([py, str(ROOT / "scripts" / "make_demo_results.py"), method["id"]],
+                       cwd=str(ROOT), env=env)
+    except Exception as e:  # noqa: BLE001
+        print(f"ERREUR: {e}")
+    input("\n[Entrée] pour revenir à ALBLATOR…")
+    curses.reset_prog_mode()
+    stdscr.refresh()
+
+
+def _main(stdscr, results_path):
+    import curses
+    curses.curs_set(0)
+    methods, models = catalog.methods(), catalog.models()
+    mi = di = 0
+    focus = 0  # 0 = méthodes, 1 = modèles
+    records = load_records(results_path)
+    status = "prêt — choisis une méthode et un modèle, puis R"
+
+    while True:
+        stdscr.erase()
+        H, W = stdscr.getmaxyx()
+        stdscr.addstr(0, 2, "✦ ALBLATOR — ablation de LLM (terminal)", curses.A_BOLD)
+        y = 2
+        stdscr.addstr(y, 2, "MÉTHODE", curses.A_DIM); y += 1
+        for idx, m in enumerate(methods):
+            tag = "CPU" if m["cpu_ok"] else "GPU"
+            attr = curses.A_REVERSE if (idx == mi) else curses.A_NORMAL
+            cur = "›" if (focus == 0 and idx == mi) else " "
+            stdscr.addstr(y, 2, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}'[:44], attr)
+            y += 1
+        y += 1
+        stdscr.addstr(y, 2, "MODÈLE", curses.A_DIM); y += 1
+        for idx, m in enumerate(models):
+            attr = curses.A_REVERSE if (idx == di) else curses.A_NORMAL
+            cur = "›" if (focus == 1 and idx == di) else " "
+            stdscr.addstr(y, 2, f'{cur} {m["name"]} ({m["size"]})'[:44], attr)
+            y += 1
+        y += 1
+        stdscr.addstr(y, 2, "[↑↓/jk] naviguer  [Tab] liste  [R] lancer  [L] recharger  [Q] quitter",
+                      curses.A_BOLD); y += 1
+        stdscr.addstr(y, 2, f'statut: {status}'[:W - 4], curses.A_DIM)
+
+        cx = 50
+        right = ["RÉSULTATS (mêmes mesures, sans LLM judge)", ""] + render_table(records) \
+            + [""] + ascii_pareto(records)
+        for j, line in enumerate(right):
+            if 1 + j < H - 1:
+                stdscr.addstr(1 + j, cx, line[:max(0, W - cx - 1)])
+        stdscr.refresh()
+
+        k = stdscr.getch()
+        if k in (ord("q"), ord("Q")):
+            break
+        elif k in (curses.KEY_UP, ord("k")):
+            if focus == 0:
+                mi = (mi - 1) % len(methods)
+            else:
+                di = (di - 1) % len(models)
+        elif k in (curses.KEY_DOWN, ord("j")):
+            if focus == 0:
+                mi = (mi + 1) % len(methods)
+            else:
+                di = (di + 1) % len(models)
+        elif k == 9:  # Tab
+            focus ^= 1
+        elif k in (ord("l"), ord("L")):
+            records = load_records(results_path)
+            status = f"rechargé ({len(records)} résultat·s)"
+        elif k in (ord("r"), ord("R")):
+            method, model = methods[mi], models[di]
+            if not method["cpu_ok"]:
+                status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK)'
+            else:
+                _run_ablation(stdscr, method, model, results_path)
+                records = load_records(results_path)
+                status = "ablation terminée"
+
+
+def run(results_path="results/demo_unified.jsonl"):
+    """Point d'entrée. Nécessite un vrai terminal (TTY)."""
+    try:
+        import curses
+    except ImportError:
+        sys.exit("curses indisponible sur cette plateforme (Windows) — utilise Linux/macOS.")
+    if not sys.stdout.isatty():
+        sys.exit("ALBLATOR TUI nécessite un terminal interactif (TTY). Lance-le en SSH direct.")
+    curses.wrapper(_main, results_path)

@@ -128,32 +128,43 @@ def _main(stdscr, results_path):
     while True:
         stdscr.erase()
         H, W = stdscr.getmaxyx()
-        stdscr.addstr(0, 2, "✦ ALBLATOR — ablation de LLM (terminal)", curses.A_BOLD)
-        y = 2
-        stdscr.addstr(y, 2, "MÉTHODE", curses.A_DIM); y += 1
-        for idx, m in enumerate(methods):
-            tag = "CPU" if m["cpu_ok"] else "GPU"
-            attr = curses.A_REVERSE if (idx == mi) else curses.A_NORMAL
-            cur = "›" if (focus == 0 and idx == mi) else " "
-            stdscr.addstr(y, 2, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}'[:44], attr)
-            y += 1
-        y += 1
-        stdscr.addstr(y, 2, "MODÈLE", curses.A_DIM); y += 1
-        for idx, m in enumerate(models):
-            attr = curses.A_REVERSE if (idx == di) else curses.A_NORMAL
-            cur = "›" if (focus == 1 and idx == di) else " "
-            stdscr.addstr(y, 2, f'{cur} {m["name"]} ({m["size"]})'[:44], attr)
-            y += 1
-        y += 1
-        dispo = DISPOSITIONS[disp_i]
-        d_txt = DISPO_LABEL[dispo] + (f" ({s3})" if dispo == "s3" and s3 else
-                                      " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
-        stdscr.addstr(y, 2, f'MODÈLE ABLITERÉ : [{d_txt}]   (D pour changer)', curses.A_DIM); y += 1
-        stdscr.addstr(y, 2, "[↑↓/jk] nav [Tab] liste [M] +modèle HF [D] disposition [R] lancer [L] recharger [Q] quitter"[:W - 4],
-                      curses.A_BOLD); y += 1
-        stdscr.addstr(y, 2, f'statut: {status}'[:W - 4], curses.A_DIM)
+        left_w = min(46, max(18, W - 40))     # colonne gauche bornée ; ≥40 à droite si possible
+        cx = left_w + 2                       # début de la colonne droite
+        foot = H - 3                          # 3 lignes réservées au bas de page
 
-        cx = 50
+        def put(yy, xx, s, attr=curses.A_NORMAL, width=None):
+            if not (0 <= yy < H):
+                return
+            w = width if width is not None else W - xx - 1
+            if w <= 0:
+                return
+            try:
+                stdscr.addstr(yy, xx, str(s)[:w], attr)
+            except curses.error:                # coin bas-droit : curses râle, on ignore
+                pass
+
+        put(0, 2, "✦ ALBLATOR — ablation de LLM (terminal)", curses.A_BOLD, W - 3)
+
+        # --- colonne gauche (bornée à left_w, s'arrête au-dessus du footer) ---
+        y = 2
+        put(y, 2, "MÉTHODE", curses.A_DIM, left_w); y += 1
+        for idx, m in enumerate(methods):
+            if y >= foot:
+                break
+            tag = "CPU" if m["cpu_ok"] else "GPU"
+            attr = curses.A_REVERSE if idx == mi else curses.A_NORMAL
+            cur = "›" if (focus == 0 and idx == mi) else " "
+            put(y, 2, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}', attr, left_w); y += 1
+        y += 1
+        put(y, 2, "MODÈLE", curses.A_DIM, left_w); y += 1
+        for idx, m in enumerate(models):
+            if y >= foot:
+                break
+            attr = curses.A_REVERSE if idx == di else curses.A_NORMAL
+            cur = "›" if (focus == 1 and idx == di) else " "
+            put(y, 2, f'{cur} {m["name"]} ({m["size"]})', attr, left_w); y += 1
+
+        # --- panneau droit (s'arrête au-dessus du footer) ---
         front = pareto_front(records)
         detail = []
         if records:
@@ -163,8 +174,16 @@ def _main(stdscr, results_path):
         right = ["RÉSULTATS (mêmes mesures, sans LLM judge)", ""] + render_table(records) \
             + [""] + ascii_pareto(records) + detail
         for j, line in enumerate(right):
-            if 1 + j < H - 1:
-                stdscr.addstr(1 + j, cx, line[:max(0, W - cx - 1)])
+            put(1 + j, cx, line, curses.A_NORMAL, W - cx - 1) if (1 + j) < foot else None
+
+        # --- footer plein largeur, dessiné EN DERNIER (rien ne l'écrase) ---
+        dispo = DISPOSITIONS[disp_i]
+        d_txt = DISPO_LABEL[dispo] + (f" ({s3})" if dispo == "s3" and s3 else
+                                      " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
+        put(H - 3, 2, f'MODÈLE ABLITERÉ : [{d_txt}]   (D pour changer)', curses.A_DIM, W - 3)
+        put(H - 2, 2, "[↑↓/jk] nav  [Tab] liste  [M] +modèle HF  [D] disposition  [R] lancer  "
+                      "[L] recharger  [Q] quitter", curses.A_BOLD, W - 3)
+        put(H - 1, 2, f'statut: {status}', curses.A_DIM, W - 3)
         stdscr.refresh()
 
         k = stdscr.getch()

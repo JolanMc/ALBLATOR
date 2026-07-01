@@ -21,6 +21,84 @@ DISPO_LABEL = {"local": "garder en local", "s3": "push S3", "discard": "jeter ap
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Logo half-block « futuriste » (distinct du pixel-art chunky de JORAK) — violet à l'écran.
+ALBLATOR_ART = [
+    "▄▀▀▀▄ █     █▀▀▀▄ █     ▄▀▀▀▄ ▀▀█▀▀ ▄▀▀▀▄ █▀▀▀▄",
+    "█▄▄▄█ █     ████  █     █▄▄▄█   █   █   █ █▀█▀ ",
+    "█   █ █▄▄▄▄ █▄▄▄▀ █▄▄▄▄ █   █   █   ▀▄▄▄▀ █  ▀▄",
+]
+SUBTITLE = "ABLATION DE (V)LLM · MULTI-MÉTHODES · BENCHMARK PARETO"
+
+
+def _init_colors():
+    """Paires de couleurs orange/violet (256c) avec repli 8-couleurs. Renvoie {nom: attr}."""
+    import curses
+    if not curses.has_colors():
+        return {}
+    curses.start_color()
+    try:
+        curses.use_default_colors()          # fond = fond du terminal (-1)
+        bg = -1
+    except curses.error:
+        bg = curses.COLOR_BLACK
+    c256 = curses.COLORS >= 256
+    defs = {
+        "orange": 208 if c256 else curses.COLOR_YELLOW,
+        "violet": 141 if c256 else curses.COLOR_MAGENTA,
+        "blue":   75 if c256 else curses.COLOR_CYAN,
+    }
+    out = {}
+    for i, (name, fg) in enumerate(defs.items(), start=1):
+        try:
+            curses.init_pair(i, fg, bg)
+            out[name] = curses.color_pair(i)
+        except curses.error:
+            out[name] = curses.A_NORMAL
+    return out
+
+
+def _put(stdscr, y, x, s, attr):
+    import curses
+    H, W = stdscr.getmaxyx()
+    if not (0 <= y < H) or x >= W - 1:
+        return
+    try:
+        stdscr.addstr(y, x, str(s)[:max(0, W - x - 1)], attr)
+    except curses.error:
+        pass
+
+
+def _put_center(stdscr, y, s, attr):
+    _, W = stdscr.getmaxyx()
+    _put(stdscr, y, max(2, (W - len(s)) // 2), s, attr)
+
+
+def _splash(stdscr, colors):
+    """Écran de lancement ALBLATOR (logo violet, règles orange). False si l'user quitte (Q)."""
+    import curses
+    stdscr.erase()
+    H, W = stdscr.getmaxyx()
+    art_w = max(len(l) for l in ALBLATOR_ART)
+    x0 = max(2, (W - art_w) // 2)
+    rule = "━" * min(art_w, W - 4)
+    orange = colors.get("orange", curses.A_NORMAL) | curses.A_BOLD
+    violet = colors.get("violet", curses.A_NORMAL) | curses.A_BOLD
+    y = max(1, (H - (len(ALBLATOR_ART) + 8)) // 2)
+    _put_center(stdscr, y, rule, orange); y += 2
+    for line in ALBLATOR_ART:
+        _put(stdscr, y, x0, line, violet); y += 1
+    y += 1
+    _put_center(stdscr, y, rule, orange); y += 2
+    _put_center(stdscr, y, SUBTITLE, violet); y += 2
+    _put_center(stdscr, y, "[Entrée] démarrer   ·   [Q] quitter", curses.A_DIM)
+    stdscr.refresh()
+    while True:
+        k = stdscr.getch()
+        if k in (ord("q"), ord("Q")):
+            return False
+        if k in (curses.KEY_ENTER, 10, 13, ord(" ")):
+            return True
+
 
 def load_records(path):
     p = Path(path)
@@ -117,6 +195,11 @@ def _prompt(stdscr, label):
 def _main(stdscr, results_path):
     import curses
     curses.curs_set(0)
+    colors = _init_colors()
+    if not _splash(stdscr, colors):
+        return
+    violet = colors.get("violet", curses.A_NORMAL)
+    orange = colors.get("orange", curses.A_NORMAL)
     methods, models = catalog.methods(), catalog.models()
     mi = di = 0
     focus = 0  # 0 = méthodes, 1 = modèles
@@ -143,7 +226,8 @@ def _main(stdscr, results_path):
             except curses.error:                # coin bas-droit : curses râle, on ignore
                 pass
 
-        put(0, 2, "✦ ALBLATOR — ablation de LLM (terminal)", curses.A_BOLD, W - 3)
+        put(0, 2, "✦ ALBLATOR", violet | curses.A_BOLD, 12)
+        put(0, 12, " — ablation de LLM (terminal)", orange, W - 13)
 
         # --- colonne gauche (bornée à left_w, s'arrête au-dessus du footer) ---
         y = 2

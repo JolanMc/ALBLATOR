@@ -136,8 +136,8 @@ def _main(stdscr, results_path):
         front = pareto_front(records)
         detail = []
         if records:
-            best = max(range(len(records)),
-                       key=lambda i: (records[i].get("score") or {}).get("composite") or -1)
+            cand = list(front) if front else list(range(len(records)))
+            best = max(cand, key=lambda i: (records[i].get("score") or {}).get("composite") or -1)
             detail = ["", "DÉTAIL — meilleur :"] + record_summary(records[best], best in front)
         right = ["RÉSULTATS (mêmes mesures, sans LLM judge)", ""] + render_table(records) \
             + [""] + ascii_pareto(records) + detail

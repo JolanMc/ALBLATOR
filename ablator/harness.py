@@ -92,6 +92,9 @@ def _load_hf(model_repo_id):
     model = AutoModelForCausalLM.from_pretrained(model_repo_id, torch_dtype="auto",
                                                  trust_remote_code=True)
     model.eval()
+    if tok.pad_token_id is None and tok.eos_token_id is not None:  # évite les warnings + batch cassé
+        tok.pad_token = tok.eos_token
+        model.generation_config.pad_token_id = tok.eos_token_id
     device = "cuda" if torch.cuda.is_available() else "cpu"
     return tok, model.to(device), device
 

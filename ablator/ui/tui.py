@@ -81,7 +81,9 @@ def _run_ablation(stdscr, method, model, results_path, disposition):
     curses.endwin()
     venv = ROOT / f".venv-{method['env']}" / "bin" / "python"
     py = str(venv) if venv.exists() else sys.executable
-    env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"], ABLATOR_DISPOSITION=disposition)
+    env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"], ABLATOR_DISPOSITION=disposition,
+               TRANSFORMERS_VERBOSITY="error", HF_HUB_DISABLE_PROGRESS_BARS="1",
+               TOKENIZERS_PARALLELISM="false", PYTHONWARNINGS="ignore")
     print(f"\n▶ Ablation {method['name']} sur {model['name']} (env {method['env']})…\n")
     try:
         subprocess.run([py, str(ROOT / "scripts" / "make_demo_results.py"), method["id"]],

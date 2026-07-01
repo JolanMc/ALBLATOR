@@ -93,14 +93,14 @@ def ensure_baseline():
 def main():
     method = sys.argv[1]
     scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
-    label = sys.argv[3] if len(sys.argv) > 3 else method
+    label = sys.argv[3] if len(sys.argv) > 3 else None   # None -> slug/preset = juste la méthode
 
     base = ensure_baseline()
     base_ppl = base[MODEL_NAME]["_base_ppl"]
 
     run_root = store.run_dir(MODEL_NAME, method, label)   # results/ablator/models/<slug>
     run_root.mkdir(parents=True, exist_ok=True)
-    print(f"== ablation {label} ({method}) sur {MODEL_NAME} -> {run_root} ==")
+    print(f"== ablation {label or method} sur {MODEL_NAME} -> {run_root} ==")
     abl_model = ablate(method, scale, run_root)
 
     print("== harness external (refus + KL) ==")

@@ -160,6 +160,32 @@ class TestOrchestrator(unittest.TestCase):
             self.assertEqual(len(recs), 2 * 3)            # 2 modèles × 3 méthodes
             self.assertTrue(all("_plan" in r for r in recs))
 
+    def test_expand_cells_legacy(self):
+        cells = orchestrator._expand_cells({"preset": "advanced"})
+        self.assertEqual(cells, [("advanced", {"preset": "advanced"})])
+
+    def test_expand_cells_presets(self):
+        cells = orchestrator._expand_cells({"presets": ["basic", "advanced"]})
+        self.assertEqual([c[0] for c in cells], ["basic", "advanced"])
+        self.assertEqual(cells[0][1]["preset"], "basic")
+
+    def test_expand_cells_variants(self):
+        cells = orchestrator._expand_cells({
+            "variants": [{"id": "auto"}, {"id": "row-norm-none",
+                                          "settings": {"row_normalization": "none"}}],
+        })
+        ids = [c[0] for c in cells]
+        self.assertEqual(ids, ["auto", "row-norm-none"])
+        self.assertEqual(cells[1][1]["settings"], {"row_normalization": "none"})
+        self.assertEqual(cells[1][1]["preset"], "row-norm-none")   # défaut pour repo_id_for
+
+    def test_run_matrix_dry_full_selection(self):
+        recs = orchestrator.run_matrix(str(ROOT / "configs" / "tier1_screening.toml"),
+                                       workroot=tempfile.mkdtemp(), dry_run=True)
+        # 3 modèles (1 calibration + 2 cibles) x 17 variantes (10 obliteratus + 3 heretic + 4 erisforge)
+        self.assertEqual(len(recs), 3 * 17)
+        self.assertTrue(all("_plan" in r for r in recs))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

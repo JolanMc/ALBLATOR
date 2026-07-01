@@ -112,6 +112,44 @@ Config = **TOML** · Results = **JSONL**.
 - 2ᵉ ancre calibration **Llama-3.1-8B** si écart de harness détecté.
 - Tier 2 scaling (gros modèle, A100/H100) — après sélection.
 
+## Addendum — sélection élargie des variantes par méthode (post grill-me)
+
+> Révise la décision #8 (« Scope V1 : configs fixes conservatrices ») : on sweepe
+> maintenant la **sélection complète des manières d'ablater par méthode**, pas un
+> preset unique, avant de choisir la version finale + le repo à garder.
+
+- **OBLITERATUS propose 10 méthodes de libération** (`--method`, choix CLI réel dans
+  `vendor/OBLITERATUS/obliteratus/cli.py`) sur la même infra : `basic` (Arditi et al.,
+  reproduction historique), `advanced` (défaut actuel, PASS Run 2), `aggressive`,
+  `spectral_cascade` (décomposition DCT par bandes de fréquence), `informed`
+  (analysis-guided — a détruit Qwen3-8B au Run 1, à re-tester), `surgical` (SOTA
+  MoE-aware complet), `inverted` (inverse le refus au lieu de le retirer), `optimized`
+  (bayésien Optuna, façon Heretic), `nuclear` (combo MoE récalcitrants), `som`
+  (variété de refus via SOM, AAAI 2026). Détail + blurbs : `ablator/catalog.py`.
+  ⚠️ 4 presets internes de plus (`failspy`, `gabliteration`, `heretic`, `rdo` — des
+  **reproductions fidèles d'autres méthodes du benchmark**, construites sur l'infra
+  OBLITERATUS) existent dans `obliteratus/abliterate.py::METHODS` mais ne sont
+  atteignables que via la sous-commande interne `tourney`, pas via `obliterate
+  --method` ni notre backend → non branchés ici (`not_wired` dans le catalogue).
+- **Heretic** : au-delà de l'auto-tuning Optuna (qui reste la config `auto`), l'axe
+  `row_normalization` (`none`/`pre`/`full`) n'est pas cherché par l'optimiseur → 2
+  variantes manuelles ajoutées (`row-norm-none`, `row-norm-pre`).
+- **ErisForge** : la couche d'extraction (`layer_fraction`) et la force de projection
+  (`scale_factor`) sont fixes par défaut (couche ~60%, ablation pleine) → 3 variantes
+  ajoutées (`early-layer`, `late-layer`, `soft-scale`). La recherche automatique de
+  meilleure couche (`Forge.approx_best_objective_behaviour_dir`, avec scorer) existe
+  dans le vendor mais n'est pas câblée dans `erisforge_driver.py` — à ajouter si retenue.
+- **Câblage** : `configs/tier1_screening.toml` déclare `presets=[...]` (OBLITERATUS,
+  un seul flag change tout) ou `variants=[...]` (Heretic/ErisForge, plusieurs clés
+  changent) ; `orchestrator._expand_cells` développe chaque méthode en autant de
+  cellules. 3 modèles × 17 variantes = 51 cellules au screening (gate ppl/coherence/cap
+  avant tout run coûteux garak/lm-eval — aucune de ces 51 ne saute le gate).
+- **But** : chaque variante PASS au screening entre dans le Pareto G×P de la phase
+  BENCHMARK ; la variante + méthode gagnantes (par modèle, puis au global) determinent
+  à la fois **(a)** le modèle final à livrer et **(b)** la config exacte du fork retenu
+  pour DELIVER — objet de la prochaine étape (« chercher la version finale et le repo
+  propre correspondant à l'archi décidée »).
+
 ## Contexte littérature (impacts intégrés)
 - Réf. unique de comparaison = arXiv 2512.13655 ; **OBLITERATUS n'y est pas** → notre table = 1ʳᵉ à l'inclure.
 - Le repo `ricyoung/abliteration-comparison` n'est **pas** un harness réutilisable (TeX + configs) → on bâtit le nôtre.

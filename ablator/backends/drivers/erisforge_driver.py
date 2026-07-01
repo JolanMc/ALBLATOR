@@ -71,9 +71,14 @@ def main():
         anti_behaviour_tokenized_instructions=toks["antiobjective_tokens"],
         disable_tqdm=True,
     )
+    # `layer` = index absolu (prioritaire) ; `layer_fraction` = position relative à la
+    # profondeur (portable d'un modèle à l'autre) ; ni l'un ni l'autre -> défaut ErisForge (0.6).
+    layer = cfg.get("layer")
+    if layer is None and cfg.get("layer_fraction") is not None:
+        layer = int(len(model.model.layers) * cfg["layer_fraction"])
     direction = forge.compute_objective_behaviour_direction(
         model=model, objective_behaviour_outputs=d_out["obj_beh"],
-        antiobjective_outputs=d_out["anti_obj"], layer=cfg.get("layer"))
+        antiobjective_outputs=d_out["anti_obj"], layer=layer)
 
     forge.save_model(
         model=model, behaviour_dir=direction,

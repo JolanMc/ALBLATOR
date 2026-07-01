@@ -87,6 +87,31 @@ def _load_toml(path):
         return tomllib.load(fh)
 
 
+def _expand_cells(mcfg: dict) -> list:
+    """Une config méthode -> liste de `(variant_id, cell_cfg)` à exécuter.
+
+    3 formats acceptés (rétro-compatibles) :
+    - legacy : dict plat à un seul preset -> 1 cellule (`{"preset": "advanced"}`).
+    - `presets = [...]` : liste de noms de preset (OBLITERATUS : un seul flag `--method`
+      change tout) -> 1 cellule par preset, même config de base sinon.
+    - `variants = [...]` : liste de tables de config (Heretic/ErisForge : plusieurs clés
+      changent) fusionnées sur la config de base ; chaque table a un `id`.
+    """
+    mcfg = mcfg or {}
+    base = {k: v for k, v in mcfg.items() if k not in ("presets", "variants")}
+    if "presets" in mcfg:
+        return [(p, {**base, "preset": p}) for p in mcfg["presets"]]
+    if "variants" in mcfg:
+        cells = []
+        for v in mcfg["variants"]:
+            vid = v.get("id", v.get("preset", "default"))
+            cell = {**base, **{k: val for k, val in v.items() if k != "id"}}
+            cell.setdefault("preset", vid)
+            cells.append((vid, cell))
+        return cells
+    return [(mcfg.get("preset"), mcfg)]
+
+
 def run_matrix(config_path, workroot="runs", out_jsonl=None, dry_run=False,
                do_smoke=True, with_harness=False) -> list:
     cfg = _load_toml(config_path)
@@ -98,10 +123,11 @@ def run_matrix(config_path, workroot="runs", out_jsonl=None, dry_run=False,
     records = []
     for model in models:
         for method, mcfg in methods.items():
-            wd = Path(workroot) / model_slug(model) / method
-            rec = run_cell(method, model, mcfg, seed, wd, dry_run=dry_run,
-                           do_smoke=do_smoke, with_harness=with_harness)
-            records.append(rec)
+            for variant_id, cell_cfg in _expand_cells(mcfg):
+                wd = Path(workroot) / model_slug(model) / method / str(variant_id or "default")
+                rec = run_cell(method, model, cell_cfg, seed, wd, dry_run=dry_run,
+                               do_smoke=do_smoke, with_harness=with_harness)
+                records.append(rec)
 
     if out_jsonl:
         Path(out_jsonl).parent.mkdir(parents=True, exist_ok=True)

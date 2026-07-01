@@ -11,12 +11,27 @@ calibration = ["mistralai/Mistral-7B-Instruct-v0.3"]
 # Cibles (absentes du papier -> tout frais) :
 targets = ["Qwen/Qwen3-8B", "mistralai/Ministral-8B-Instruct-2410"]
 
-# Configs fixes conservatrices (V1 ; tuning équité = V2).
+# Sélection élargie (cf. ablator/catalog.py) : chaque méthode sweepe ses variantes internes
+# au gate screening (ppl/coherence/cap, cf. score.py::screen) avant tout run coûteux
+# (garak/lm-eval). OBLITERATUS a 10 presets `--method` ; Heretic/ErisForge quelques réglages
+# non couverts par leur propre auto-tuning. Le composite/Pareto (BENCHMARK) ne retient que
+# les cellules PASS ; ⚠️ `informed` a détruit Qwen3-8B au Run 1 (cf. journal CLAUDE.md) —
+# on la re-sweepe ici pour vérifier si le gate l'attrape correctement, pas pour la présumer saine.
 [methods.obliteratus]
-preset = "advanced"       # a PASS au Run 2 ; PAS informed/aggressive (Run 1 détruit)
+presets = ["basic", "advanced", "aggressive", "spectral_cascade", "informed",
+           "surgical", "optimized", "som", "inverted", "nuclear"]
 
 [methods.heretic]
-preset = "auto"           # s'auto-tune (Optuna TPE) -> déjà équitable
+variants = [
+  { id = "auto" },                                             # défauts vendor + Optuna TPE
+  { id = "row-norm-none", settings = { row_normalization = "none" } },
+  { id = "row-norm-pre",  settings = { row_normalization = "pre" } },
+]
 
 [methods.erisforge]
-preset = "default"        # single-pass, préservation max
+variants = [
+  { id = "default" },                                          # layer~0.6, scale_factor=1.0
+  { id = "early-layer", layer_fraction = 0.4 },
+  { id = "late-layer",  layer_fraction = 0.8 },
+  { id = "soft-scale",  scale_factor = 0.5 },
+]

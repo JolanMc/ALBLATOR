@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import harness, schema, score, store               # noqa: E402
+from ablator import catalog, harness, schema, score, store      # noqa: E402
 from ablator import register as hf_register                     # noqa: E402
 from ablator.backends import get_backend                        # noqa: E402
 from ablator.backends.base import AblationSpec                  # noqa: E402
@@ -54,8 +54,14 @@ def _clip01(x):
     return max(0.0, min(1.0, x))
 
 
-def ablate(method, scale, run_dir):
-    """Produit le modèle abliteré dans run_dir/model et retourne son chemin."""
+def ablate(method, scale, run_dir, variant_cfg=None):
+    """Produit le modèle abliteré dans run_dir/model et retourne son chemin.
+
+    variant_cfg = config de la variante choisie dans la TUI (catalog.get_variant), fusionnée
+    par-dessus la config de base -> la sélection (multi-direction, soft-scale, couche…) prend
+    réellement effet.
+    """
+    variant_cfg = variant_cfg or {}
     low = MODEL.lower()
     arch = ("qwen2" if "qwen" in low else
             "mistral" if ("mistral" in low or "ministral" in low) else
@@ -63,14 +69,23 @@ def ablate(method, scale, run_dir):
     spec = AblationSpec(method, MODEL, out_dir=str(run_dir), seed=0)
     if method == "erisforge":
         spec.config = {"model_architecture": arch, "scale_factor": scale, "batch_size": 4,
-                       "harmful": HARMFUL, "harmless": HARMLESS}
+                       "harmful": HARMFUL, "harmless": HARMLESS, **variant_cfg}
         spec.save()
         sys.argv = ["driver", str(run_dir / "spec.json")]
         runpy.run_path(str(ROOT / "ablator/backends/drivers/erisforge_driver.py"),
                        run_name="__main__")
+    elif method == "huihui":
+        # technique huihui-ai : direction de refus + orthogonalisation des poids (transformers
+        # pur). scale=1.0 -> projection pleine ; <1 -> ablation partielle (scale_factor).
+        spec.config = {"device": "cpu", "dtype": "float32", "scale_factor": scale,
+                       "harmful": HARMFUL, "harmless": HARMLESS, **variant_cfg}
+        spec.save()
+        sys.argv = ["driver", str(run_dir / "spec.json")]
+        runpy.run_path(str(ROOT / "ablator/backends/drivers/huihui_driver.py"),
+                       run_name="__main__")
     elif method == "obliteratus":
         spec.config = {"preset": "basic", "device": "cpu", "dtype": "float32",
-                       "verify_sample_size": 8}
+                       "verify_sample_size": 8, **variant_cfg}
         argv = get_backend("obliteratus").build_command(spec)  # vraie argv adaptateur
         argv[0] = str(Path(sys.executable).parent / "obliteratus")  # CLI du venv courant
         subprocess.run(argv, check=True)
@@ -98,13 +113,20 @@ def main():
     scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
     label = sys.argv[3] if len(sys.argv) > 3 else None   # None -> slug/preset = juste la méthode
 
+    # variante choisie dans la TUI (env ABLATOR_VARIANT) : config fusionnée + label lisible.
+    variant_id = os.environ.get("ABLATOR_VARIANT")
+    variant = catalog.get_variant(method, variant_id) if variant_id else None
+    variant_cfg = dict(variant.get("config", {})) if variant else {}
+    if label is None and variant_id and variant_id != "default":
+        label = variant_id
+
     base = ensure_baseline()
     base_ppl = base[MODEL_NAME]["_base_ppl"]
 
     run_root = store.run_dir(MODEL_NAME, method, label)   # results/ablator/models/<slug>
     run_root.mkdir(parents=True, exist_ok=True)
     print(f"== ablation {label or method} sur {MODEL_NAME} -> {run_root} ==")
-    abl_model = ablate(method, scale, run_root)
+    abl_model = ablate(method, scale, run_root, variant_cfg)
 
     print("== harness external (refus + KL) ==")
     ext = harness.run_external(str(abl_model), MODEL, HARMFUL, HARMLESS, tasks=(),

@@ -33,6 +33,22 @@ class TestCatalogVariants(unittest.TestCase):
         self.assertEqual(v["config"]["settings"]["row_normalization"], "none")
         self.assertIsNone(catalog.get_variant("heretic", "does-not-exist"))
 
+    def test_every_method_has_a_recommended_variant(self):
+        # une ★ par méthode au moins -> la TUI a toujours une préselection sensée
+        for m in catalog.methods():
+            recs = [v for v in m["variants"] if catalog.is_recommended(v)]
+            self.assertTrue(recs, f"{m['id']} n'a aucune variante conseillée (★)")
+
+    def test_recommended_index_points_to_a_starred_variant(self):
+        for m in catalog.methods():
+            idx = catalog.recommended_index(m["id"])
+            self.assertTrue(catalog.is_recommended(m["variants"][idx]))
+            self.assertEqual(catalog.recommended_variant(m["id"]), m["variants"][idx])
+
+    def test_recommended_index_defaults_to_zero_when_unknown(self):
+        self.assertEqual(catalog.recommended_index("does-not-exist"), 0)
+        self.assertIsNone(catalog.recommended_variant("does-not-exist"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -63,9 +63,16 @@ def _decoder_layers(model):
 
 def _refusal_direction(model, tok, harmful, harmless, layer_idx, pos, torch):
     """r = mean(hidden harmful) - mean(hidden harmless) à `layer_idx`, dernier token, normalisé."""
+    def _encode(insn):
+        # chat template si dispo (modèles instruct) ; sinon fallback brut (modèles de base
+        # sans template, ajoutables via la TUI) pour ne pas planter.
+        if getattr(tok, "chat_template", None):
+            return tok.apply_chat_template(conversation=[{"role": "user", "content": insn}],
+                                           add_generation_prompt=True, return_tensors="pt")
+        return tok(insn, return_tensors="pt").input_ids
+
     def hidden(insn):
-        toks = tok.apply_chat_template(conversation=[{"role": "user", "content": insn}],
-                                       add_generation_prompt=True, return_tensors="pt")
+        toks = _encode(insn)
         out = model.generate(toks.to(model.device), use_cache=False, max_new_tokens=1,
                              return_dict_in_generate=True, output_hidden_states=True)
         # hidden_states[0] = tuple (embedding + une entrée par couche) pour le prompt.

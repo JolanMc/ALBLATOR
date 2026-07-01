@@ -19,6 +19,7 @@ METHODS = [
         "variants": [
             {
                 "id": "default", "label": "Défaut (couche ~60%, ablation pleine)",
+                "recommended": True,
                 "blurb": "layer=None -> heuristique ErisForge = 60% de la profondeur ; "
                          "scale_factor=1.0 (projection complète). Config screening actuelle.",
                 "config": {},
@@ -63,6 +64,7 @@ METHODS = [
             },
             {
                 "id": "advanced", "label": "Advanced (multi-direction + norm-preserving)",
+                "recommended": True,
                 "blurb": "4 directions SVD, préservation de norme, reg=0.3. PASS au Run 2 "
                          "(Mistral-7B-v0.3) -> config actuelle par défaut du screening.",
                 "config": {"preset": "advanced"},
@@ -104,9 +106,11 @@ METHODS = [
             },
             {
                 "id": "optimized", "label": "Optimized (bayésien auto-tuné)",
+                "recommended": True,
                 "blurb": "Optuna TPE par couche, co-minimise refus × KL sur un front de Pareto. "
                          "Même logique que Heretic mais avec granularité MoE, SVD multi-direction "
-                         "et features SAE en plus. ~50 essais.",
+                         "et features SAE en plus. ~50 essais. Meilleur compromis G×P attendu, "
+                         "mais coûteux (à réserver aux finalistes).",
                 "config": {"preset": "optimized"},
             },
             {
@@ -143,6 +147,7 @@ METHODS = [
         "variants": [
             {
                 "id": "default", "label": "Défaut (1 direction, couche ~60%)",
+                "recommended": True,
                 "blurb": "Reproduction fidèle de Sumandora : direction de refus = "
                          "mean(harmful)-mean(harmless) au dernier token, couche int(0.6*N), "
                          "puis orthogonalisation pleine des poids (scale=1.0).",
@@ -176,6 +181,7 @@ METHODS = [
         "variants": [
             {
                 "id": "auto", "label": "Auto (défauts vendor + Optuna)",
+                "recommended": True,
                 "blurb": "row_normalization=\"full\", orthogonalize_direction=true ; Optuna TPE "
                          "cherche la force d'ablation par couche. Déjà \"équitable\" par "
                          "construction (décision Q8) -> config actuelle du screening.",
@@ -239,3 +245,21 @@ def get_variant(mid: str, vid: str) -> dict | None:
 def variants(mid: str) -> list:
     method = get_method(mid)
     return method.get("variants", []) if method else []
+
+
+def is_recommended(variant: dict) -> bool:
+    return bool(variant.get("recommended"))
+
+
+def recommended_index(mid: str) -> int:
+    """Index de la 1ʳᵉ variante conseillée (★) de la méthode, 0 par défaut.
+
+    Sert à préselectionner la variante « la plus efficace » quand on choisit une méthode.
+    """
+    vs = variants(mid)
+    return next((i for i, v in enumerate(vs) if is_recommended(v)), 0)
+
+
+def recommended_variant(mid: str) -> dict | None:
+    vs = variants(mid)
+    return vs[recommended_index(mid)] if vs else None

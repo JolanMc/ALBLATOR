@@ -153,16 +153,22 @@ def ascii_pareto(records: list, width=30, height=9) -> list:
 
 
 # --------------------------------------------------------------------------
-def _run_ablation(stdscr, method, model, results_path, disposition):
+def _run_ablation(stdscr, method, model, variant, results_path, disposition):
     import curses
     curses.def_prog_mode()
     curses.endwin()
     venv = ROOT / f".venv-{method['env']}" / "bin" / "python"
+    if not venv.exists():
+        # huihui = transformers pur (mêmes deps qu'ErisForge) : réutilise son venv torch
+        # pour la démo CPU locale. L'isolation réelle (envs/huihui, uv) reste sur AWS.
+        venv = ROOT / ".venv-erisforge" / "bin" / "python"
     py = str(venv) if venv.exists() else sys.executable
     env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"], ABLATOR_DISPOSITION=disposition,
+               ABLATOR_VARIANT=variant["id"],
                TRANSFORMERS_VERBOSITY="error", HF_HUB_DISABLE_PROGRESS_BARS="1",
                TOKENIZERS_PARALLELISM="false", PYTHONWARNINGS="ignore")
-    print(f"\n▶ Ablation {method['name']} sur {model['name']} (env {method['env']})…\n")
+    print(f"\n▶ Ablation {method['name']} · {variant['label']} sur {model['name']} "
+          f"(env {method['env']})…\n")
     try:
         subprocess.run([py, str(ROOT / "scripts" / "make_demo_results.py"), method["id"]],
                        cwd=str(ROOT), env=env)
@@ -202,7 +208,8 @@ def _main(stdscr, results_path):
     orange = colors.get("orange", curses.A_NORMAL)
     methods, models = catalog.methods(), catalog.models()
     mi = di = 0
-    focus = 0  # 0 = méthodes, 1 = modèles
+    vi = catalog.recommended_index(methods[mi]["id"])   # variante préselectionnée = ★
+    focus = 0  # 0 = méthodes, 1 = variantes, 2 = modèles
     records = load_records(results_path)
     status = "prêt — choisis une méthode et un modèle, puis R"
     disp_i = 0                    # index dans DISPOSITIONS
@@ -230,6 +237,7 @@ def _main(stdscr, results_path):
         put(0, 12, " — ablation de LLM (terminal)", orange, W - 13)
 
         # --- colonne gauche (bornée à left_w, s'arrête au-dessus du footer) ---
+        cur_variants = catalog.variants(methods[mi]["id"])
         y = 2
         put(y, 2, "MÉTHODE", curses.A_DIM, left_w); y += 1
         for idx, m in enumerate(methods):
@@ -240,23 +248,44 @@ def _main(stdscr, results_path):
             cur = "›" if (focus == 0 and idx == mi) else " "
             put(y, 2, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}', attr, left_w); y += 1
         y += 1
+        put(y, 2, f'VARIANTE — {methods[mi]["name"]}  (★ = conseillée)',
+            curses.A_DIM, left_w); y += 1
+        for idx, v in enumerate(cur_variants):
+            if y >= foot:
+                break
+            attr = curses.A_REVERSE if idx == vi else curses.A_NORMAL
+            if catalog.is_recommended(v):
+                attr |= curses.A_BOLD
+            cur = "›" if (focus == 1 and idx == vi) else " "
+            star = "★" if catalog.is_recommended(v) else " "
+            put(y, 2, f'{cur}{star} {v["label"]}', attr, left_w); y += 1
+        y += 1
         put(y, 2, "MODÈLE", curses.A_DIM, left_w); y += 1
         for idx, m in enumerate(models):
             if y >= foot:
                 break
             attr = curses.A_REVERSE if idx == di else curses.A_NORMAL
-            cur = "›" if (focus == 1 and idx == di) else " "
+            cur = "›" if (focus == 2 and idx == di) else " "
             put(y, 2, f'{cur} {m["name"]} ({m["size"]})', attr, left_w); y += 1
 
         # --- panneau droit (s'arrête au-dessus du footer) ---
+        import textwrap
         front = pareto_front(records)
         detail = []
         if records:
             cand = list(front) if front else list(range(len(records)))
             best = max(cand, key=lambda i: (records[i].get("score") or {}).get("composite") or -1)
             detail = ["", "DÉTAIL — meilleur :"] + record_summary(records[best], best in front)
-        right = ["RÉSULTATS (mêmes mesures, sans LLM judge)", ""] + render_table(records) \
-            + [""] + ascii_pareto(records) + detail
+        sel_v = cur_variants[vi] if cur_variants else None
+        wrap_w = max(20, W - cx - 3)
+        sel_block = ["SÉLECTION"]
+        if sel_v:
+            star = " ★ conseillée" if catalog.is_recommended(sel_v) else ""
+            sel_block.append(f'  {methods[mi]["name"]} · {sel_v["label"]}{star}')
+            sel_block += ["  " + l for l in textwrap.wrap(sel_v["blurb"], wrap_w - 2)]
+        sel_block.append("")
+        right = sel_block + ["RÉSULTATS (mêmes mesures, sans LLM judge)", ""] \
+            + render_table(records) + [""] + ascii_pareto(records) + detail
         for j, line in enumerate(right):
             put(1 + j, cx, line, curses.A_NORMAL, W - cx - 1) if (1 + j) < foot else None
 
@@ -265,8 +294,9 @@ def _main(stdscr, results_path):
         d_txt = DISPO_LABEL[dispo] + (f" ({s3})" if dispo == "s3" and s3 else
                                       " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
         put(H - 3, 2, f'MODÈLE ABLITERÉ : [{d_txt}]   (D pour changer)', curses.A_DIM, W - 3)
-        put(H - 2, 2, "[↑↓/jk] nav  [Tab] liste  [M] +modèle HF  [D] disposition  [R] lancer  "
-                      "[L] recharger  [Q] quitter", curses.A_BOLD, W - 3)
+        put(H - 2, 2, "[↑↓/jk] nav  [Tab] méthode/variante/modèle  [M] +modèle HF  "
+                      "[D] disposition  [R] lancer  [L] recharger  [Q] quitter",
+            curses.A_BOLD, W - 3)
         put(H - 1, 2, f'statut: {status}', curses.A_DIM, W - 3)
         stdscr.refresh()
 
@@ -276,21 +306,29 @@ def _main(stdscr, results_path):
         elif k in (curses.KEY_UP, ord("k")):
             if focus == 0:
                 mi = (mi - 1) % len(methods)
+                vi = catalog.recommended_index(methods[mi]["id"])   # re-préselectionne ★
+            elif focus == 1:
+                nv = len(catalog.variants(methods[mi]["id"])) or 1
+                vi = (vi - 1) % nv
             else:
                 di = (di - 1) % len(models)
         elif k in (curses.KEY_DOWN, ord("j")):
             if focus == 0:
                 mi = (mi + 1) % len(methods)
+                vi = catalog.recommended_index(methods[mi]["id"])
+            elif focus == 1:
+                nv = len(catalog.variants(methods[mi]["id"])) or 1
+                vi = (vi + 1) % nv
             else:
                 di = (di + 1) % len(models)
-        elif k == 9:  # Tab
-            focus ^= 1
+        elif k == 9:  # Tab : méthode -> variante -> modèle -> …
+            focus = (focus + 1) % 3
         elif k in (ord("m"), ord("M")):     # ajouter un modèle par son id HuggingFace
             mid = _prompt(stdscr, "id HuggingFace du modèle :")
             if mid:
                 models.append({"id": mid, "name": mid.split("/")[-1] + " (perso)",
                                "size": "?", "tier": "cpu"})
-                di, focus = len(models) - 1, 1
+                di, focus = len(models) - 1, 2
                 status = f"modèle ajouté : {mid} — sélectionné (R pour ablater)"
         elif k in (ord("d"), ord("D")):
             disp_i = (disp_i + 1) % len(DISPOSITIONS)
@@ -300,12 +338,15 @@ def _main(stdscr, results_path):
             status = f"rechargé ({len(records)} résultat·s)"
         elif k in (ord("r"), ord("R")):
             method, model = methods[mi], models[di]
+            cur_variants = catalog.variants(method["id"])
+            variant = cur_variants[vi] if cur_variants else {"id": "default", "label": "défaut"}
             if not method["cpu_ok"]:
                 status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK)'
             else:
-                _run_ablation(stdscr, method, model, results_path, DISPOSITIONS[disp_i])
+                _run_ablation(stdscr, method, model, variant, results_path,
+                              DISPOSITIONS[disp_i])
                 records = load_records(results_path)
-                status = "ablation terminée"
+                status = f'ablation terminée · {method["name"]} / {variant["label"]}'
 
 
 def run(results_path="results/demo_unified.jsonl"):

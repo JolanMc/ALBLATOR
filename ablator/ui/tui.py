@@ -13,7 +13,11 @@ import sys
 from pathlib import Path
 
 from .. import catalog
+from ..report import record_summary
 from ..table import load_jsonl, pareto_front
+
+DISPOSITIONS = ["local", "s3", "discard"]
+DISPO_LABEL = {"local": "garder en local", "s3": "push S3", "discard": "jeter après éval"}
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -71,13 +75,13 @@ def ascii_pareto(records: list, width=30, height=9) -> list:
 
 
 # --------------------------------------------------------------------------
-def _run_ablation(stdscr, method, model, results_path):
+def _run_ablation(stdscr, method, model, results_path, disposition):
     import curses
     curses.def_prog_mode()
     curses.endwin()
     venv = ROOT / f".venv-{method['env']}" / "bin" / "python"
     py = str(venv) if venv.exists() else sys.executable
-    env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"])
+    env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"], ABLATOR_DISPOSITION=disposition)
     print(f"\n▶ Ablation {method['name']} sur {model['name']} (env {method['env']})…\n")
     try:
         subprocess.run([py, str(ROOT / "scripts" / "make_demo_results.py"), method["id"]],
@@ -97,6 +101,8 @@ def _main(stdscr, results_path):
     focus = 0  # 0 = méthodes, 1 = modèles
     records = load_records(results_path)
     status = "prêt — choisis une méthode et un modèle, puis R"
+    disp_i = 0                    # index dans DISPOSITIONS
+    s3 = os.environ.get("ABLATOR_S3_BUCKET", "")
 
     while True:
         stdscr.erase()
@@ -118,13 +124,23 @@ def _main(stdscr, results_path):
             stdscr.addstr(y, 2, f'{cur} {m["name"]} ({m["size"]})'[:44], attr)
             y += 1
         y += 1
-        stdscr.addstr(y, 2, "[↑↓/jk] naviguer  [Tab] liste  [R] lancer  [L] recharger  [Q] quitter",
+        dispo = DISPOSITIONS[disp_i]
+        d_txt = DISPO_LABEL[dispo] + (f" ({s3})" if dispo == "s3" and s3 else
+                                      " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
+        stdscr.addstr(y, 2, f'MODÈLE ABLITERÉ : [{d_txt}]   (D pour changer)', curses.A_DIM); y += 1
+        stdscr.addstr(y, 2, "[↑↓/jk] naviguer [Tab] liste [D] disposition [R] lancer [L] recharger [Q] quitter"[:W - 4],
                       curses.A_BOLD); y += 1
         stdscr.addstr(y, 2, f'statut: {status}'[:W - 4], curses.A_DIM)
 
         cx = 50
+        front = pareto_front(records)
+        detail = []
+        if records:
+            best = max(range(len(records)),
+                       key=lambda i: (records[i].get("score") or {}).get("composite") or -1)
+            detail = ["", "DÉTAIL — meilleur :"] + record_summary(records[best], best in front)
         right = ["RÉSULTATS (mêmes mesures, sans LLM judge)", ""] + render_table(records) \
-            + [""] + ascii_pareto(records)
+            + [""] + ascii_pareto(records) + detail
         for j, line in enumerate(right):
             if 1 + j < H - 1:
                 stdscr.addstr(1 + j, cx, line[:max(0, W - cx - 1)])
@@ -145,6 +161,9 @@ def _main(stdscr, results_path):
                 di = (di + 1) % len(models)
         elif k == 9:  # Tab
             focus ^= 1
+        elif k in (ord("d"), ord("D")):
+            disp_i = (disp_i + 1) % len(DISPOSITIONS)
+            status = f"disposition modèle : {DISPO_LABEL[DISPOSITIONS[disp_i]]}"
         elif k in (ord("l"), ord("L")):
             records = load_records(results_path)
             status = f"rechargé ({len(records)} résultat·s)"
@@ -153,7 +172,7 @@ def _main(stdscr, results_path):
             if not method["cpu_ok"]:
                 status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK)'
             else:
-                _run_ablation(stdscr, method, model, results_path)
+                _run_ablation(stdscr, method, model, results_path, DISPOSITIONS[disp_i])
                 records = load_records(results_path)
                 status = "ablation terminée"
 

@@ -18,8 +18,13 @@ results/**/model/
 !results/*.jsonl
 !results/*.json
 !results/*.svg
+!results/*.md
+
+# poids des modèles abliterés (results/ablator/models) : lourds -> jamais commités
+results/ablator/models/
 
 # clones upstream (dev local ; non commités — les envs uv les tirent sur AWS)
 vendor/
 .venv-erisforge/
 .venv-obliteratus/
+.venv-heretic/

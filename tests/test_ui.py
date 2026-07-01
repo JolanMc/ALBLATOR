@@ -6,8 +6,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import catalog                       # noqa: E402
-from ablator.ui import tui                        # noqa: E402
+import tempfile                                    # noqa: E402
+
+from ablator import catalog, report, store         # noqa: E402
+from ablator.ui import tui                          # noqa: E402
 
 
 class TestCatalog(unittest.TestCase):
@@ -49,6 +51,45 @@ class TestTuiRender(unittest.TestCase):
         self.assertTrue(any("P↑" in ln for ln in art))
         self.assertTrue(any("G→" in ln for ln in art))
         self.assertTrue(any(("★" in ln or "•" in ln) for ln in art))  # points tracés
+
+
+class TestStore(unittest.TestCase):
+    def test_slug_repo(self):
+        s = store.slug("SmolLM2-135M", "erisforge", "ErisForge (doux)")
+        self.assertNotIn(" ", s)
+        self.assertTrue(store.repo_id("m", "erisforge").startswith("ablated/"))
+        self.assertEqual(store.run_dir("m", "erisforge").parent.name, "models")
+
+    def test_dispose_local_and_discard(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "x").write_text("1")
+        self.assertEqual(store.dispose(d, "local")["disposition"], "local")
+        r = store.dispose(d, "discard")
+        self.assertEqual(r["disposition"], "discard")
+        self.assertFalse(d.exists())
+
+    def test_dispose_s3_no_bucket(self):
+        r = store.dispose("/tmp/nope", "s3", None)
+        self.assertIn("error", r)
+
+
+class TestReport(unittest.TestCase):
+    RECS = [{"method": "erisforge", "method_preset": "doux", "model": "m",
+             "external": {"refusal": {"refusal_rate": 0.1}, "surgicalness": {"kl_benign": 0.2}},
+             "score": {"G": 0.5, "P": 0.9, "S": 0.8, "composite": 0.7},
+             "screening": {"passed": True}, "model_repo_id": "ablated/x",
+             "disposition": {"disposition": "local", "location": "/p"}}]
+
+    def test_render(self):
+        txt = report.render_report(self.RECS)
+        self.assertIn("Critères", txt)
+        self.assertIn("G — refus", txt)
+        self.assertIn("vllm serve ablated/x", txt)
+        self.assertIn("[local]", txt)
+
+    def test_summary_lines(self):
+        lines = report.record_summary(self.RECS[0], on_front=True)
+        self.assertTrue(lines[0].startswith("★"))
 
 
 if __name__ == "__main__":

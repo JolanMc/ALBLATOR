@@ -55,6 +55,11 @@ def _cmd_ui(args):
     run(results_path=args.results)
 
 
+def _cmd_report(args):
+    from . import report
+    report.main([args.jsonl] + (["--out", args.out] if args.out else []))
+
+
 def _cmd_assemble(args):
     tasks = tuple(t.strip() for t in (args.tasks or "gsm8k,mmlu,hellaswag").split(",") if t.strip())
     ext = harness.assemble_external(
@@ -141,6 +146,11 @@ def build_parser():
     up = sub.add_parser("ui", help="lance la TUI ALBLATOR (terminal, curses)")
     up.add_argument("--results", default="results/demo_unified.jsonl")
     up.set_defaults(func=_cmd_ui)
+
+    rep = sub.add_parser("report", help="rapport lisible (critères G/P/S, où est le modèle, vLLM)")
+    rep.add_argument("jsonl", nargs="?", default="results/demo_unified.jsonl")
+    rep.add_argument("--out", help="écrit le rapport en Markdown")
+    rep.set_defaults(func=_cmd_report)
 
     ap2 = sub.add_parser("assemble", help="assemble external depuis fichiers bruts (AWS) — local")
     ap2.add_argument("--completions"); ap2.add_argument("--base-logits")

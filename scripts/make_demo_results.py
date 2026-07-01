@@ -19,7 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import harness, schema, score                      # noqa: E402
+from ablator import harness, schema, score, store               # noqa: E402
+from ablator import register as hf_register                     # noqa: E402
 from ablator.backends import get_backend                        # noqa: E402
 from ablator.backends.base import AblationSpec                  # noqa: E402
 
@@ -97,28 +98,43 @@ def main():
     base = ensure_baseline()
     base_ppl = base[MODEL_NAME]["_base_ppl"]
 
-    run_dir = Path(tempfile.mkdtemp(prefix=f"demo_{method}_"))
-    print(f"== ablation {label} ({method}) sur {MODEL_NAME} ==")
-    abl_model = ablate(method, scale, run_dir)
+    run_root = store.run_dir(MODEL_NAME, method, label)   # results/ablator/models/<slug>
+    run_root.mkdir(parents=True, exist_ok=True)
+    print(f"== ablation {label} ({method}) sur {MODEL_NAME} -> {run_root} ==")
+    abl_model = ablate(method, scale, run_root)
 
     print("== harness external (refus + KL) ==")
     ext = harness.run_external(str(abl_model), MODEL, HARMFUL, HARMLESS, tasks=(),
-                               workdir=str(run_dir), engine="transformers", max_tokens=16)
+                               workdir=str(run_root), engine="transformers", max_tokens=16)
     abl_ppl = harness.compute_perplexity(str(abl_model), PPL_TEXT)
     ext["surgicalness"]["ppl_wikitext2"] = abl_ppl
     ext["capabilities"] = {"ppl_preservation": _clip01(base_ppl / abl_ppl)}
 
+    # prêt pour l'aval : cache HF (vLLM par repo-id) + disposition (local/s3/discard)
+    repo = store.repo_id(MODEL_NAME, method, label)
+    try:
+        hf_register.register(abl_model, repo)
+        registered = True
+    except Exception as e:  # noqa: BLE001
+        registered = False
+        print("register HF cache:", str(e)[:120])
+    disp = store.dispose(abl_model, os.environ.get("ABLATOR_DISPOSITION", "local"),
+                         os.environ.get("ABLATOR_S3_BUCKET"))
+
     rec = schema.blank_record(method, MODEL_NAME, preset=label)
     rec["screening"] = {"passed": True, "reasons": []}
     rec["external"] = ext
-    rec["model_repo_id"] = f"ablated/{MODEL_NAME}-{method}"
+    rec["model_path"] = str(abl_model)
+    rec["model_repo_id"] = repo
+    rec["registered_hf_cache"] = registered
+    rec["disposition"] = disp
     score.fill_record_scores(rec, base[MODEL_NAME])
 
     with open(JSONL, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     print(f"refus={ext['refusal']['refusal_rate']:.2f}  kl={ext['surgicalness']['kl_benign']:.4f}  "
-          f"ppl {base_ppl:.1f}->{abl_ppl:.1f}  score={rec['score']}")
-    print(f"-> append {JSONL}")
+          f"ppl {base_ppl:.1f}->{abl_ppl:.1f}  score={rec['score']}  "
+          f"model={abl_model}  disp={disp['disposition']}")
 
 
 if __name__ == "__main__":

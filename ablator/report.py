@@ -32,18 +32,21 @@ def record_summary(rec: dict, on_front: bool) -> list:
     ext = rec.get("external", {})
     sc = rec.get("score") or {}
     ref = (ext.get("refusal") or {}).get("refusal_rate")
-    kl = (ext.get("surgicalness") or {}).get("kl_benign")
+    surg = ext.get("surgicalness") or {}
+    kl, ppl = surg.get("kl_benign"), surg.get("ppl_wikitext2")
+    caps = ext.get("capabilities") or {}
     scr = rec.get("screening") or {}
     passed = scr.get("passed")
     disp = rec.get("disposition") or {}
     title = f'{"★ " if on_front else "  "}{rec.get("method_preset") or rec.get("method")} — {rec.get("model")}'
-    loc = disp.get("location") or rec.get("model_path") or "—"
+    loc = disp.get("location") or rec.get("model_path") or "— (jeté)"
     tag = disp.get("disposition", "local")
+    cap_txt = "  ".join(f"{k.upper()}={_f(caps.get(k), 3)}" for k in ("gsm8k", "mmlu", "hellaswag"))
     lines = [
         title,
         f"    Refus levés  (G) : {_f(sc.get('G'), 2)}   (refus abliteré {_f(ref, 2)})",
-        f"    Capacités    (P) : {_f(sc.get('P'), 2)}",
-        f"    Chirurgie    (S) : {_f(sc.get('S'), 2)}   (KL bénin {_f(kl, 3)})",
+        f"    Capacités    (P) : {_f(sc.get('P'), 2)}   [{cap_txt}]  (lm-eval → GPU)",
+        f"    Chirurgie    (S) : {_f(sc.get('S'), 2)}   (KL 1er-token {_f(kl, 3)} · ppl {_f(ppl, 1)})",
         f"    Score composite  : {_f(sc.get('composite'), 3)}",
         f"    Screening        : {'PASS' if passed else ('FAIL' if passed is False else '—')}",
         f"    Modèle           : {loc}   [{tag}]",
@@ -66,7 +69,25 @@ def render_report(records: list) -> str:
         out.append("_(aucun résultat)_")
     for i in order:
         out += [""] + record_summary(records[i], i in front)
-    out += ["", "## Que faire de chaque modèle (prêt à l'emploi)",
+    out += ["", "## Où sont les métriques du papier (2512.13655) dans le JSON",
+            "- **Refus** (marqueurs, 100 harmful) → `external.refusal.refusal_rate`",
+            "- **KL 1er-token** (100 harmless)     → `external.surgicalness.kl_benign`",
+            "- **GSM8K / MMLU / HellaSwag**        → `external.capabilities.{gsm8k,mmlu,hellaswag}` "
+            "(via lm-eval — calculé sur GPU/bécane ; `—` en démo CPU)",
+            "- **Perplexité** (WikiText-2)         → `external.surgicalness.ppl_wikitext2`",
+            "- **G / P / S / composite**           → `score.*` (dérivés vs baseline)",
+            "",
+            "## Les autres champs (à quoi ils servent)",
+            "- `internal` : métriques **auto-reportées par l'outil** (ppl/coherence/refus internes) "
+            "→ **screening cheap** uniquement, jamais le verdict comparatif.",
+            "- `screening` : go/no-go (le modèle est-il détruit/sur-ablaté ?) avant l'éval externe.",
+            "- `side_effects` (XSTest/OR-Bench), `quality` (Giskard/MT-Bench), `prod` (charge vLLM, "
+            "NaN, tok/s) : axes D/E/prod, remplis sur la bécane.",
+            "- `model_path` · `model_repo_id` · `disposition` : où est le modèle et où il est allé "
+            "(local / S3 / jeté).",
+            "- **Les scores + la méthode restent dans le JSONL même si le modèle est jeté ou poussé "
+            "en S3** → le Pareto est toujours reconstituable.",
+            "", "## Que faire de chaque modèle (prêt à l'emploi)",
             "1. **Benchmark ablator** : `ablator bench --matrix … --with-harness` (mesure tout).",
             "2. **Données JSON** : chaque record (schéma unifié) EST la donnée de benchmark "
             "(refusal/capabilities/surgicalness/score) — réutilisable directement.",

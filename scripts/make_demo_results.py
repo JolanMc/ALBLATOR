@@ -56,7 +56,10 @@ def _clip01(x):
 
 def ablate(method, scale, run_dir):
     """Produit le modèle abliteré dans run_dir/model et retourne son chemin."""
-    arch = "qwen2" if "qwen" in MODEL.lower() else "llama"
+    low = MODEL.lower()
+    arch = ("qwen2" if "qwen" in low else
+            "mistral" if ("mistral" in low or "ministral" in low) else
+            "gemma" if "gemma" in low else "llama")
     spec = AblationSpec(method, MODEL, out_dir=str(run_dir), seed=0)
     if method == "erisforge":
         spec.config = {"model_architecture": arch, "scale_factor": scale, "batch_size": 4,
@@ -124,7 +127,8 @@ def main():
     rec = schema.blank_record(method, MODEL_NAME, preset=label)
     rec["screening"] = {"passed": True, "reasons": []}
     rec["external"] = ext
-    rec["model_path"] = str(abl_model)
+    # métadonnées (méthode + score) conservées quoi qu'il arrive ; le poids suit la disposition
+    rec["model_path"] = None if disp.get("disposition") == "discard" else str(abl_model)
     rec["model_repo_id"] = repo
     rec["registered_hf_cache"] = registered
     rec["disposition"] = disp

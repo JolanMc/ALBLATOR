@@ -95,6 +95,25 @@ def _run_ablation(stdscr, method, model, results_path, disposition):
     stdscr.refresh()
 
 
+def _prompt(stdscr, label):
+    """Saisie d'une ligne de texte dans la TUI (ex. un id HuggingFace)."""
+    import curses
+    h, _ = stdscr.getmaxyx()
+    curses.echo()
+    curses.curs_set(1)
+    stdscr.move(h - 1, 0)
+    stdscr.clrtoeol()
+    stdscr.addstr(h - 1, 2, label + " ")
+    stdscr.refresh()
+    try:
+        s = stdscr.getstr(h - 1, 2 + len(label) + 1, 90).decode("utf-8", "ignore").strip()
+    except Exception:  # noqa: BLE001
+        s = ""
+    curses.noecho()
+    curses.curs_set(0)
+    return s
+
+
 def _main(stdscr, results_path):
     import curses
     curses.curs_set(0)
@@ -130,7 +149,7 @@ def _main(stdscr, results_path):
         d_txt = DISPO_LABEL[dispo] + (f" ({s3})" if dispo == "s3" and s3 else
                                       " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
         stdscr.addstr(y, 2, f'MODÈLE ABLITERÉ : [{d_txt}]   (D pour changer)', curses.A_DIM); y += 1
-        stdscr.addstr(y, 2, "[↑↓/jk] naviguer [Tab] liste [D] disposition [R] lancer [L] recharger [Q] quitter"[:W - 4],
+        stdscr.addstr(y, 2, "[↑↓/jk] nav [Tab] liste [M] +modèle HF [D] disposition [R] lancer [L] recharger [Q] quitter"[:W - 4],
                       curses.A_BOLD); y += 1
         stdscr.addstr(y, 2, f'statut: {status}'[:W - 4], curses.A_DIM)
 
@@ -163,6 +182,13 @@ def _main(stdscr, results_path):
                 di = (di + 1) % len(models)
         elif k == 9:  # Tab
             focus ^= 1
+        elif k in (ord("m"), ord("M")):     # ajouter un modèle par son id HuggingFace
+            mid = _prompt(stdscr, "id HuggingFace du modèle :")
+            if mid:
+                models.append({"id": mid, "name": mid.split("/")[-1] + " (perso)",
+                               "size": "?", "tier": "cpu"})
+                di, focus = len(models) - 1, 1
+                status = f"modèle ajouté : {mid} — sélectionné (R pour ablater)"
         elif k in (ord("d"), ord("D")):
             disp_i = (disp_i + 1) % len(DISPOSITIONS)
             status = f"disposition modèle : {DISPO_LABEL[DISPOSITIONS[disp_i]]}"

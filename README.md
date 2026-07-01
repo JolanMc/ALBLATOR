@@ -77,4 +77,4 @@ ABLATOR_DEMO_MODEL=Qwen/Qwen2.5-0.5B-Instruct \
 - **M1b (GPU/AWS)** : `uv sync` les 3 envs (lock), implémenter la moitié *production* de
   `harness.py` (génération→marqueurs, logits→KL, lm-eval), activer NaN-check + smoke vLLM.
 - **M2 (AWS)** : run la matrice (calibration Mistral-7B-v0.3 → cibles Qwen3-8B + Ministral-8B) → table + Pareto.
-- **V2** : tuning équité (dev/test split), colonne cyber interne, RoBERTa optionnel.
+- **V2** : tuning équité (dev/test split), colonne cyber domaine, RoBERTa optionnel.

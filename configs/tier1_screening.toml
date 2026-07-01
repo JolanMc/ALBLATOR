@@ -8,7 +8,7 @@ seed = 0
 [models]
 # Ancre calibration (dans le papier 2512.13655 -> baselines réutilisables) :
 calibration = ["mistralai/Mistral-7B-Instruct-v0.3"]
-# Cibles interne (absentes du papier -> tout frais) :
+# Cibles (absentes du papier -> tout frais) :
 targets = ["Qwen/Qwen3-8B", "mistralai/Ministral-8B-Instruct-2410"]
 
 # Configs fixes conservatrices (V1 ; tuning équité = V2).

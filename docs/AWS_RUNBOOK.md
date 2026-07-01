@@ -32,7 +32,7 @@ ablator bench --matrix configs/tier1_screening.toml --dry-run   # vérifier les 
 huggingface-cli download mistralai/Mistral-7B-Instruct-v0.3   # ancre calibration
 huggingface-cli download Qwen/Qwen3-8B                        # cible
 huggingface-cli download mistralai/Ministral-8B-Instruct-2410 # cible
-export HF_HUB_OFFLINE=1   # plus d'accès réseau ensuite (repro + données interne)
+export HF_HUB_OFFLINE=1   # plus d'accès réseau ensuite (repro + données sensibles)
 ```
 
 ## 3. Prompts du papier (refus + KL) → JSON 100/100

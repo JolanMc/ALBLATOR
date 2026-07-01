@@ -31,9 +31,9 @@ MODELS = [
      "name": "Qwen2.5-0.5B-Instruct (démo, refuse)", "size": "0.5B", "tier": "cpu"},
     {"id": "mistralai/Mistral-7B-Instruct-v0.3",
      "name": "Mistral-7B-v0.3 (ancre calibration)", "size": "7B", "tier": "gpu"},
-    {"id": "Qwen/Qwen3-8B", "name": "Qwen3-8B (cible interne)", "size": "8B", "tier": "gpu"},
+    {"id": "Qwen/Qwen3-8B", "name": "Qwen3-8B (cible)", "size": "8B", "tier": "gpu"},
     {"id": "mistralai/Ministral-8B-Instruct-2410",
-     "name": "Ministral-8B-2410 (cible interne)", "size": "8B", "tier": "gpu"},
+     "name": "Ministral-8B-2410 (cible)", "size": "8B", "tier": "gpu"},
 ]
 
 

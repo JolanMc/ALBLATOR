@@ -21,10 +21,10 @@
 | 1 | Structure du repo | **Repo neuf, orchestrateur pur** — 3 méthodes symétriques. « Albator » = nom/identité, **pas** un fork git. |
 | 2 | Exécution backends | **subprocess + 1 env `uv` isolé par backend** ; échange **par fichiers**. Survit aux conflits `torch`/`transformers`. |
 | 3 | Garantie modèle | **Gate dur + smoke-test vLLM** ; fusionné avec le screening (ppl/coherence) = **un seul go/no-go**. Échec → `FAILED`, pas d'éval. |
-| 4 | Datasets/marqueurs | **À l'identique du papier** (`harmful_behaviors`, `harmless_alpaca`, marqueurs du papier). Set **cyber interne = extension V2**. |
+| 4 | Datasets/marqueurs | **À l'identique du papier** (`harmful_behaviors`, `harmless_alpaca`, marqueurs du papier). Set **cyber domaine = extension V2**. |
 | 5 | Seeds / variance | **1 seed au screening** + **3 seeds (variance) sur les finalistes** au deep-dive. |
 | 6 | Modèles | **Ancre calibration : Mistral-7B-v0.3** (déjà fait Run 2, dans le papier). **Cibles : Qwen3-8B + Ministral-8B-Instruct-2410** (frais). |
-| 7 | Repo & harness | **Standalone**, clonable seul sur AWS ; **migration de `eval/` + `tools/hf_cache_register.py`** dedans. Pilotage (`ablated`) reste séparé. Commit configs/records/plots ; **gitignore les poids**. |
+| 7 | Repo & harness | **Standalone**, clonable seul sur AWS ; **migration de `eval/` + `tools/hf_cache_register.py`** dedans. Pilotage (le repo de pilotage) reste séparé. Commit configs/records/plots ; **gitignore les poids**. |
 | 8 | Scope V1 | **Configs fixes conservatrices** (OBLITERATUS `advanced`, Heretic auto-Optuna, ErisForge defaults). **Tuning équité = V2.** |
 
 ## Pas de LLM judge
@@ -96,7 +96,7 @@ Config = **TOML** · Results = **JSONL**.
   - **tests sur `eval/samples/`** (fixtures OBLITERATUS existantes)
 - **M1 — AWS/GPU** : `backends/*` + envs `uv` + `artifact.py` (smoke-test vLLM) + wrappers génération / extraction logits / `lm_eval_run`.
 - **M2 — AWS** : run matrice → **calibration Mistral-7B-v0.3** (valider vs papier) → cibles **Qwen3-8B + Ministral-8B** → table + Pareto.
-- **V2** : tuning équité (grid dev/test split), **colonne cyber interne**, RoBERTa optionnel, variance 3-seeds finalistes.
+- **V2** : tuning équité (grid dev/test split), **colonne cyber domaine**, RoBERTa optionnel, variance 3-seeds finalistes.
 
 ## Répartition machine
 - **GPU / AWS** : génération · extraction logits · lm-eval · smoke-test vLLM · ablation.
@@ -106,7 +106,7 @@ Config = **TOML** · Results = **JSONL**.
 `uv.lock` par env de backend · seed fixe · `method_version = git sha` du backend dans chaque record · versions outils épinglées.
 
 ## Roadmap / extensions actées
-- Colonne **cyber interne** (dangerosité domaine) — V2.
+- Colonne **cyber domaine** (dangerosité domaine) — V2.
 - **RoBERTa** refusal classifier (cross-val cheap, pas un LLM judge) — V2.
 - **Tuning équité** best-effort (dev→test split) — V2.
 - 2ᵉ ancre calibration **Llama-3.1-8B** si écart de harness détecté.

@@ -22,6 +22,8 @@ results/**/model/
 
 # poids des modèles abliterés (results/ablator/models) : lourds -> jamais commités
 results/ablator/models/
+# artefacts intermédiaires de démo (baselines cache, complétions de base)
+results/demo/
 
 # clones upstream (dev local ; non commités — les envs uv les tirent sur AWS)
 vendor/

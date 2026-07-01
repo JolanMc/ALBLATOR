@@ -12,14 +12,14 @@ sys.path.insert(0, str(ROOT))
 
 from ablator import artifact, orchestrator                       # noqa: E402
 from ablator.backends import available, get_backend              # noqa: E402
-from ablator.backends.base import AblationSpec                   # noqa: E402
+from ablator.backends.base import AblationSpec, empty_internal   # noqa: E402
 
 SAMPLES = ROOT / "samples"
 
 
 class TestRegistry(unittest.TestCase):
     def test_available(self):
-        self.assertEqual(available(), ["erisforge", "heretic", "obliteratus"])
+        self.assertEqual(available(), ["erisforge", "heretic", "huihui", "obliteratus"])
 
     def test_unknown_raises(self):
         with self.assertRaises(SystemExit):
@@ -72,6 +72,34 @@ class TestHereticBackend(unittest.TestCase):
                            "trial_index = 0", "save_directory", "seed = 7", "n_trials = 20"):
                 self.assertIn(needle, txt)
             self.assertTrue(be.headless_ready)
+
+
+class TestHuihuiBackend(unittest.TestCase):
+    def test_command_and_env(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = AblationSpec("huihui", "Qwen/Qwen3-8B", out_dir=d)
+            be = get_backend("huihui")
+            argv = be.wrap_env(be.build_command(spec))
+            self.assertEqual(argv[:4], ["uv", "run", "--project", "envs/huihui"])
+            self.assertIn("huihui_driver.py", argv[-2])       # driver maison
+            self.assertTrue(argv[-1].endswith("spec.json"))   # lit tout depuis le spec
+
+    def test_dry_run_writes_spec(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = AblationSpec("huihui", "X", config={"layers_fractions": [0.4, 0.6]}, out_dir=d)
+            res = get_backend("huihui").run(spec, dry_run=True)
+            self.assertTrue(res["_dry_run"])
+            saved = json.loads((Path(d) / "spec.json").read_text())
+            self.assertEqual(saved["config"]["layers_fractions"], [0.4, 0.6])
+
+    def test_parse_internal_missing_and_present(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = AblationSpec("huihui", "X", out_dir=d)
+            be = get_backend("huihui")
+            self.assertEqual(be.parse_internal(spec), empty_internal())  # pas de résultat -> vide
+            (Path(d) / "huihui_result.json").write_text(json.dumps(
+                {"refusal_rate": 0.12, "n_directions": 3}))
+            self.assertAlmostEqual(be.parse_internal(spec)["refusal_rate"], 0.12)
 
 
 class TestArtifactContract(unittest.TestCase):

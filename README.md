@@ -31,7 +31,7 @@ python3 -m unittest discover -s tests -v
 
 ## M1a (scaffold orchestration, sans GPU) — FAIT
 
-- `backends/` : Contrat A + adaptateurs **obliteratus / heretic / erisforge** (env `uv` isolé chacun).
+- `backends/` : Contrat A + adaptateurs **obliteratus / heretic / erisforge / huihui** (env `uv` isolé chacun).
 - `artifact.py` : **Model Artifact Contract** (normalize → validate → register → smoke-test vLLM ; GPU optionnel).
 - `orchestrator.py` + `ablator run` / `ablator bench` (matrice TOML) avec `--dry-run`.
 

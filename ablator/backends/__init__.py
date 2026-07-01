@@ -7,11 +7,13 @@ from .base import AblationBackend, AblationSpec
 from .obliteratus import ObliteratusBackend
 from .heretic import HereticBackend
 from .erisforge import ErisForgeBackend
+from .huihui import HuihuiBackend
 
 _REGISTRY = {
     ObliteratusBackend.name: ObliteratusBackend,
     HereticBackend.name: HereticBackend,
     ErisForgeBackend.name: ErisForgeBackend,
+    HuihuiBackend.name: HuihuiBackend,
 }
 
 

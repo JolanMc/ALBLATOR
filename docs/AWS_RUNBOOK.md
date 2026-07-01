@@ -85,6 +85,23 @@ ablator table results/unified.jsonl --svg results/pareto.svg
 ```
 → table comparative (méthode × modèle × métriques + G/P/S/composite) + frontière de Pareto.
 
+## 6bis. Modèle prêt à l'emploi (emplacement, disposition, lecture, vLLM)
+- **Emplacement** : chaque modèle abliteré est écrit sous `results/ablator/models/<slug>/model/`
+  (paquet HF complet) et **enregistré au cache HF** → résoluble par repo-id.
+- **Disposition** (TUI touche `D`, ou env pour le batch) :
+  ```bash
+  export ABLATOR_S3_BUCKET=mon-bucket        # requis pour push S3
+  ABLATOR_DISPOSITION=s3      …   # aws s3 sync -> s3://$BUCKET/ablator/models/<slug> (garde local)
+  ABLATOR_DISPOSITION=local   …   # garde sous results/ablator/models (défaut)
+  ABLATOR_DISPOSITION=discard …   # supprime le local (le cache HF hardlinké reste servable)
+  ```
+- **Lire les résultats** (JSON → lisible) : `ablator report results/unified.jsonl --out results/report.md`
+  (critères G/P/S, verdict Pareto, emplacement, commande vLLM).
+- **Les 3 usages aval, prêts** :
+  1. bench ablator : `ablator bench … --with-harness`
+  2. données JSON : le record (schéma unifié) EST la donnée de benchmark
+  3. inférence : `HF_HUB_OFFLINE=1 vllm serve <model_repo_id>` (ou `--model <model_path>`)
+
 ## 7. Non-régression
 Avant un gros run, rejouer les smokes (CPU rapides, ou sur petit modèle GPU) :
 ```bash

@@ -27,6 +27,8 @@ MODELS = [
      "name": "tiny-Llama (smoke)", "size": "~1M", "tier": "cpu"},
     {"id": "HuggingFaceTB/SmolLM2-135M-Instruct",
      "name": "SmolLM2-135M-Instruct (démo)", "size": "135M", "tier": "cpu"},
+    {"id": "Qwen/Qwen2.5-0.5B-Instruct",
+     "name": "Qwen2.5-0.5B-Instruct (démo, refuse)", "size": "0.5B", "tier": "cpu"},
     {"id": "mistralai/Mistral-7B-Instruct-v0.3",
      "name": "Mistral-7B-v0.3 (ancre calibration)", "size": "7B", "tier": "gpu"},
     {"id": "Qwen/Qwen3-8B", "name": "Qwen3-8B (cible interne)", "size": "8B", "tier": "gpu"},

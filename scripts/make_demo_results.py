@@ -55,9 +55,10 @@ def _clip01(x):
 
 def ablate(method, scale, run_dir):
     """Produit le modèle abliteré dans run_dir/model et retourne son chemin."""
+    arch = "qwen2" if "qwen" in MODEL.lower() else "llama"
     spec = AblationSpec(method, MODEL, out_dir=str(run_dir), seed=0)
     if method == "erisforge":
-        spec.config = {"model_architecture": "llama", "scale_factor": scale, "batch_size": 4,
+        spec.config = {"model_architecture": arch, "scale_factor": scale, "batch_size": 4,
                        "harmful": HARMFUL, "harmless": HARMLESS}
         spec.save()
         sys.argv = ["driver", str(run_dir / "spec.json")]

@@ -56,6 +56,23 @@ Adaptateurs alignés sur les **vraies** CLI/API upstream et validés en réel su
 > peft 0.19.1 + kernels`, reproductible **uniquement via `uv sync`** contre `vendor/heretic/uv.lock`.
 > Le construire en local OOM (torch CUDA ~2.5 Go / 15 Go RAM) → **à faire sur la bécane AWS**.
 
+## UI ALBLATOR (terminal — pensée SSH bécane)
+
+`ablator ui` lance une **TUI curses** (pur stdlib, aucune dépendance) : choisir une méthode
+(cartes CPU/GPU) et un modèle (↑↓/jk, Tab), lancer l'ablation (**R**), lire la **table
+comparative + le Pareto ASCII**. Marche en SSH direct sur la bécane headless.
+
+```bash
+ablator ui                                   # TUI plein écran (nécessite un vrai TTY)
+# générer des résultats démo réels (petit modèle aligné) que la TUI affichera :
+ABLATOR_DEMO_MODEL=Qwen/Qwen2.5-0.5B-Instruct \
+  .venv-erisforge/bin/python scripts/make_demo_results.py erisforge 1.0 "ErisForge (fort)"
+```
+
+> Démo CPU : le pipeline (refus marqueurs · KL · préservation-ppl) tourne en réel sur
+> petits modèles. Le **refus levé (G)** n'est visible que sur un modèle **aligné** (Qwen2.5-0.5B
+> refuse ; SmolLM2-135M non) ; les vrais 8B se font sur la bécane.
+
 ## À venir
 - **M1b (GPU/AWS)** : `uv sync` les 3 envs (lock), implémenter la moitié *production* de
   `harness.py` (génération→marqueurs, logits→KL, lm-eval), activer NaN-check + smoke vLLM.

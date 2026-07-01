@@ -30,3 +30,9 @@ vendor/
 .venv-erisforge/
 .venv-obliteratus/
 .venv-heretic/
+
+# Pilotage interne & archive — jamais poussés (ce repo est le fork NEUTRE publiable).
+# Le contexte projet brandé vit dans pilotage/ (dossier local uniquement).
+/CLAUDE.md
+/pilotage/
+/archive/

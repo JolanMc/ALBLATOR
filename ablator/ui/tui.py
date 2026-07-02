@@ -2,7 +2,10 @@
 
 Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), lancer une ablation
 réelle (R, nécessite .venv-<env> + torch) ou un run démo synthétique hors-ligne (S),
-recharger (L), quitter (Q). Panneau droit : historique des runs + Pareto ASCII.
+recharger (L), basculer le fond opaque/transparent (B), quitter (Q). Panneau droit :
+historique des runs + Pareto ASCII. Fond opaque sombre par défaut (lisible même terminal
+transparent/chargé) ; couleurs : violet = titres, orange = ★/frontière, vert = run réel,
+rouge = méthode GPU (indispo en local).
 
 Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables sans TTY.
 """
@@ -31,22 +34,33 @@ ALBLATOR_ART = [
 SUBTITLE = "ABLATION DE (V)LLM · MULTI-MÉTHODES · BENCHMARK PARETO"
 
 
-def _init_colors():
-    """Paires de couleurs orange/violet (256c) avec repli 8-couleurs. Renvoie {nom: attr}."""
+def _init_colors(opaque=True):
+    """Palette (256c) avec repli 8-couleurs. Renvoie {nom: attr} + `_bg` (fond).
+
+    `opaque=True` : fond sombre explicite + avant-plan clair -> lisible même si le terminal
+    est transparent ou chargé (le défaut, pensé pour la démo). `opaque=False` : fond du
+    terminal (-1), transparent (touche B pour basculer)."""
     import curses
     if not curses.has_colors():
         return {}
     curses.start_color()
-    try:
-        curses.use_default_colors()          # fond = fond du terminal (-1)
-        bg = -1
-    except curses.error:
-        bg = curses.COLOR_BLACK
     c256 = curses.COLORS >= 256
+    if opaque:
+        bg = 234 if c256 else curses.COLOR_BLACK       # fond sombre opaque
+    else:
+        try:
+            curses.use_default_colors()                # fond = fond du terminal (-1)
+            bg = -1
+        except curses.error:
+            bg = curses.COLOR_BLACK
     defs = {
+        "base":   253 if c256 else curses.COLOR_WHITE,   # texte normal (clair sur fond sombre)
         "orange": 208 if c256 else curses.COLOR_YELLOW,
         "violet": 141 if c256 else curses.COLOR_MAGENTA,
         "blue":   75 if c256 else curses.COLOR_CYAN,
+        "green":  114 if c256 else curses.COLOR_GREEN,
+        "red":    203 if c256 else curses.COLOR_RED,
+        "grey":   245 if c256 else curses.COLOR_WHITE,
     }
     out = {}
     for i, (name, fg) in enumerate(defs.items(), start=1):
@@ -55,6 +69,7 @@ def _init_colors():
             out[name] = curses.color_pair(i)
         except curses.error:
             out[name] = curses.A_NORMAL
+    out["_bg"] = out.get("base", curses.A_NORMAL)
     return out
 
 
@@ -77,6 +92,7 @@ def _put_center(stdscr, y, s, attr):
 def _splash(stdscr, colors):
     """Écran de lancement ALBLATOR (logo violet, règles orange). False si l'user quitte (Q)."""
     import curses
+    stdscr.bkgd(" ", colors.get("_bg", curses.A_NORMAL))     # fond opaque (lisibilité)
     stdscr.erase()
     H, W = stdscr.getmaxyx()
     art_w = max(len(l) for l in ALBLATOR_ART)
@@ -255,11 +271,11 @@ def _prompt(stdscr, label):
 def _main(stdscr, results_path):
     import curses
     curses.curs_set(0)
-    colors = _init_colors()
+    opaque = True
+    colors = _init_colors(opaque)
     if not _splash(stdscr, colors):
         return
-    violet = colors.get("violet", curses.A_NORMAL)
-    orange = colors.get("orange", curses.A_NORMAL)
+    stdscr.bkgd(" ", colors.get("_bg", curses.A_NORMAL))     # fond opaque (une fois ; réappliqué sur B)
     methods, models = catalog.methods(), catalog.models()
     mi = di = 0
     vi = catalog.recommended_index(methods[mi]["id"])   # variante préselectionnée = ★
@@ -271,6 +287,13 @@ def _main(stdscr, results_path):
 
     while True:
         stdscr.erase()
+        # attributs dérivés (recalculés chaque frame -> la bascule B prend effet direct)
+        norm = colors.get("base", curses.A_NORMAL)
+        violet = colors.get("violet", curses.A_NORMAL)
+        orange = colors.get("orange", curses.A_NORMAL)
+        green = colors.get("green", curses.A_NORMAL)
+        red = colors.get("red", curses.A_NORMAL)
+        grey = colors.get("grey", curses.A_NORMAL) | curses.A_DIM
         H, W = stdscr.getmaxyx()
         # Géométrie deux colonnes avec GOUTTIÈRE + séparateur -> jamais de collision :
         #   gauche = [2, 2+left_w)  |  séparateur à sep_x  |  droite = [cx, W-1)
@@ -278,7 +301,10 @@ def _main(stdscr, results_path):
         sep_x = 2 + left_w + 1                # colonne du séparateur vertical
         cx = sep_x + 2                        # début de la colonne droite (gouttière des 2 côtés)
         right_w = max(0, W - cx - 1)          # largeur utile à droite (tronque, ne déborde pas)
-        foot = H - 3                          # 3 lignes réservées au bas de page
+        # 4 lignes réservées en bas ; la TOUTE dernière (H-1) reste vide : avec un fond opaque,
+        # écrire le coin bas-droit ferait scroller -> certains terminaux n'affichent pas la
+        # dernière ligne. On la laisse en marge, le footer tient sur H-4..H-2.
+        foot = H - 4
 
         def put(yy, xx, s, attr=curses.A_NORMAL, width=None):
             if not (0 <= yy < H):
@@ -293,12 +319,16 @@ def _main(stdscr, results_path):
 
         head = violet | curses.A_BOLD            # titres de section (violet ALBLATOR)
 
-        def hl(selected, focused, base=curses.A_NORMAL):
-            """Surbrillance d'un item de liste : barre violette si focus courant,
-            inverse gris si sélectionné ailleurs, sinon `base`."""
+        def row(yy, text, selected, focused, base_attr):
+            """Item de liste : barre PLEINE LARGEUR (violette si focus, grise si sélection
+            ailleurs), sinon `base_attr`. La barre pleine largeur rend la sélection évidente."""
             if selected and focused:
-                return violet | curses.A_REVERSE | curses.A_BOLD
-            return curses.A_REVERSE if selected else base
+                attr, text = violet | curses.A_REVERSE | curses.A_BOLD, text.ljust(left_w)
+            elif selected:
+                attr, text = curses.A_REVERSE, text.ljust(left_w)
+            else:
+                attr = base_attr
+            put(yy, 2, text, attr, left_w)
 
         put(0, 2, "✦ ALBLATOR", head, 12)
         put(0, 12, " — ablation de (V)LLM · benchmark Pareto", orange, W - 13)
@@ -312,8 +342,9 @@ def _main(stdscr, results_path):
                 break
             tag = "CPU" if m["cpu_ok"] else "GPU"
             cur = "›" if (focus == 0 and idx == mi) else " "
-            put(y, 2, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}',
-                hl(idx == mi, focus == 0), left_w); y += 1
+            base_attr = norm if m["cpu_ok"] else red     # GPU-only (indispo en local) : rouge estompé
+            row(y, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}', idx == mi, focus == 0, base_attr)
+            y += 1
         y += 1
         put(y, 2, f'VARIANTE — {methods[mi]["name"]}  (★ = conseillée)', head, left_w); y += 1
         for idx, v in enumerate(cur_variants):
@@ -322,15 +353,17 @@ def _main(stdscr, results_path):
             reco = catalog.is_recommended(v)
             cur = "›" if (focus == 1 and idx == vi) else " "
             star = "★" if reco else " "
-            base = (orange | curses.A_BOLD) if reco else curses.A_NORMAL
-            put(y, 2, f'{cur}{star} {v["label"]}', hl(idx == vi, focus == 1, base), left_w); y += 1
+            base_attr = (orange | curses.A_BOLD) if reco else norm
+            row(y, f'{cur}{star} {v["label"]}', idx == vi, focus == 1, base_attr)
+            y += 1
         y += 1
         put(y, 2, "MODÈLE", head, left_w); y += 1
         for idx, m in enumerate(models):
             if y >= foot:
                 break
             cur = "›" if (focus == 2 and idx == di) else " "
-            put(y, 2, f'{cur} {m["name"]} ({m["size"]})', hl(idx == di, focus == 2), left_w); y += 1
+            row(y, f'{cur} {m["name"]} ({m["size"]})', idx == di, focus == 2, norm)
+            y += 1
 
         # --- « reste » d'ALBLATOR : filigrane du logo en bas de la colonne gauche ---
         wy = foot - len(ALBLATOR_ART)
@@ -340,11 +373,11 @@ def _main(stdscr, results_path):
 
         # --- séparateur vertical entre les deux colonnes ---
         for yy in range(1, foot):
-            put(yy, sep_x, "│", curses.A_DIM, 1)
+            put(yy, sep_x, "│", grey, 1)
 
         # --- panneau droit (borné à right_w, s'arrête au-dessus du footer) ---
         import textwrap
-        N, D = curses.A_NORMAL, curses.A_DIM
+        N, D = norm, grey
         front = pareto_front(records)
         sel_v = cur_variants[vi] if cur_variants else None
         wrap_w = max(16, right_w - 2)
@@ -379,11 +412,22 @@ def _main(stdscr, results_path):
         dispo = DISPOSITIONS[disp_i]
         d_txt = DISPO_LABEL[dispo] + (f" ({s3})" if dispo == "s3" and s3 else
                                       " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
-        put(H - 3, 2, f'MODÈLE ABLITERÉ : [{d_txt}]   (D pour changer)', curses.A_DIM, W - 3)
-        put(H - 2, 2, "[↑↓/jk] nav  [Tab] méthode/variante/modèle  [M] +modèle HF  "
-                      "[D] dispo  [R] run réel  [S] run démo  [L] recharger  [Q] quitter",
-            curses.A_BOLD, W - 3)
-        put(H - 1, 2, f'statut: {status}', curses.A_DIM, W - 3)
+        pref = "MODÈLE ABLITERÉ : "
+        put(H - 4, 2, pref, grey, W - 3)
+        put(H - 4, 2 + len(pref), f'[{d_txt}]  (D)', orange | curses.A_BOLD, max(0, W - 3 - len(pref)))
+        segs = [("[↑↓/jk] nav  [Tab] listes  [M] +modèle  [D] dispo  ", norm | curses.A_BOLD),
+                ("[R] run réel  ", green | curses.A_BOLD),
+                ("[S] run démo  ", orange | curses.A_BOLD),
+                ("[L] recharger  [B] fond  [Q] quitter", norm | curses.A_BOLD)]
+        xx = 2
+        for txt, a in segs:
+            put(H - 3, xx, txt, a, max(0, W - 1 - xx)); xx += len(txt)
+        low = status.lower()
+        st_attr = (red | curses.A_BOLD if ("échec" in low or "requis" in low) else
+                   green | curses.A_BOLD if any(w in low for w in
+                       ("ok", "enregistré", "terminée", "rechargé", "ajouté")) else grey)
+        put(H - 2, 2, "statut: ", grey, W - 3)
+        put(H - 2, 10, status, st_attr, max(0, W - 12))
         stdscr.refresh()
 
         k = stdscr.getch()
@@ -422,6 +466,11 @@ def _main(stdscr, results_path):
         elif k in (ord("l"), ord("L")):
             records = load_records(results_path)
             status = f"rechargé ({len(records)} résultat·s)"
+        elif k in (ord("b"), ord("B")):     # bascule fond opaque <-> transparent
+            opaque = not opaque
+            colors = _init_colors(opaque)
+            stdscr.bkgd(" ", colors.get("_bg", curses.A_NORMAL))
+            status = f"fond : {'opaque (lisible)' if opaque else 'transparent'}"
         elif k in (ord("s"), ord("S")):     # run démo SYNTHÉTIQUE (hors-ligne, sans deps)
             method, model = methods[mi], models[di]
             cur_variants = catalog.variants(method["id"])

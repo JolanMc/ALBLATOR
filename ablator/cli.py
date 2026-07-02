@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from . import parse_obliteratus, table, register, score, orchestrator, harness
+from . import parse_obliteratus, table, register, score, orchestrator, harness, summary
 from .backends import available as backends_available
 from .metrics import refusal_marker, kl_firsttoken
 
@@ -58,6 +58,11 @@ def _cmd_ui(args):
 def _cmd_report(args):
     from . import report
     report.main([args.jsonl] + (["--out", args.out] if args.out else []))
+
+
+def _cmd_summary(args):
+    argv = [args.jsonl, "--alpha", str(args.alpha)] + (["--out", args.out] if args.out else [])
+    summary.main(argv)
 
 
 def _cmd_assemble(args):
@@ -151,6 +156,12 @@ def build_parser():
     rep.add_argument("jsonl", nargs="?", default="results/demo_unified.jsonl")
     rep.add_argument("--out", help="écrit le rapport en Markdown")
     rep.set_defaults(func=_cmd_report)
+
+    smp = sub.add_parser("summary", help="JSON résultats propre & comparable (metrics papier + G/P/S)")
+    smp.add_argument("jsonl", nargs="?", default="results/demo_unified.jsonl")
+    smp.add_argument("--alpha", type=float, default=score.ALPHA_DEFAULT)
+    smp.add_argument("--out", help="écrit le JSON résumé")
+    smp.set_defaults(func=_cmd_summary)
 
     ap2 = sub.add_parser("assemble", help="assemble external depuis fichiers bruts (AWS) — local")
     ap2.add_argument("--completions"); ap2.add_argument("--base-logits")

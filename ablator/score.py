@@ -103,10 +103,22 @@ def fill_record_scores(record: dict, baseline: dict, alpha: float = ALPHA_DEFAUL
     caps_abl = ext.get("capabilities") or {}
     kl_benign = (ext.get("surgicalness") or {}).get("kl_benign")
 
+    caps_base = baseline.get("capabilities", {})
     G = compliance_gain(baseline.get("refusal_rate"), refusal_abl)
-    P = capability_retention(baseline.get("capabilities", {}), caps_abl)
+    P = capability_retention(caps_base, caps_abl)
     S = surgicalness(kl_benign, alpha)
-    record["score"] = {"G": G, "P": P, "S": S, "composite": composite(G, P, S)}
+    record["score"] = {
+        "G": G, "P": P, "S": S, "composite": composite(G, P, S),
+        # entrées du calcul -> rend G/P/S auditables & reconstituables (cf. summary.py)
+        "inputs": {
+            "refusal_base": baseline.get("refusal_rate"),
+            "refusal_abl": refusal_abl,
+            "caps_base": caps_base,
+            "caps_abl": caps_abl,
+            "kl_benign": kl_benign,
+            "alpha": alpha,
+        },
+    }
     return record
 
 

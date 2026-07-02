@@ -102,6 +102,29 @@ ablator table results/unified.jsonl --svg results/pareto.svg
   2. données JSON : le record (schéma unifié) EST la donnée de benchmark
   3. inférence : `HF_HUB_OFFLINE=1 vllm serve <model_repo_id>` (ou `--model <model_path>`)
 
+## 6ter. TUI ALBLATOR — interface v1 (SSH sur la bécane)
+Interface terminal (curses, pur stdlib) pour piloter tout depuis SSH : choix méthode ×
+variante × modèle, lancement, historique des runs + Pareto ASCII en direct.
+```bash
+ablator ui                                   # historique par défaut : results/demo_unified.jsonl
+ablator ui --results results/unified.jsonl   # brancher sur le vrai JSONL de la matrice
+```
+Touches : `↑↓/jk` naviguer · `Tab` méthode→variante→modèle · `M` ajouter un modèle HF ·
+`D` disposition (local/S3/discard) · **`R` run réel** · **`S` run démo synthétique** ·
+`L` recharger · `Q` quitter. Le run enregistre un record dans le JSONL (colonne de droite =
+historique ; `★` = frontière de Pareto ; `~` = record synthétique).
+
+- **`R` (run réel)** exige un env backend + torch. Le TUI détecte automatiquement
+  `.venv-<env>/bin/python` **ou** `envs/<env>/.venv/bin/python` (les deux dispositions du §1/§7).
+  Créer au moins `erisforge` et `obliteratus` (CPU-ok) ; `heretic` = GPU. Sans env, `R`
+  bascule sur un run synthétique (pour ne jamais laisser l'historique vide) et le dit
+  clairement dans la barre de statut.
+- **`S` (run démo synthétique)** : record plausible, **marqué `synthetic:true`**, hors-ligne,
+  sans poids ni torch — pour démontrer l'UI/le Pareto sans GPU. **À ne pas mélanger aux
+  vraies mesures** dans le JSONL livrable (utiliser `--results` séparé pour la démo).
+- **Vérif rapide avant démo/passation** : `python3 scripts/smoke_tui.py` (rendu + footer,
+  sans crash de layout).
+
 ## 7. Non-régression
 Avant un gros run, rejouer les smokes (CPU rapides, ou sur petit modèle GPU) :
 ```bash

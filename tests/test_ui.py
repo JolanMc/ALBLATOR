@@ -114,6 +114,28 @@ class TestDemo(unittest.TestCase):
         self.assertEqual(len(tui.load_records(str(d))), 2)
 
 
+class TestVenvDetection(unittest.TestCase):
+    """Détection de l'env backend : la bécane peut utiliser .venv-<env> OU envs/<env>/.venv."""
+
+    def _make_method_in(self, root, layout):
+        env = "erisforge"
+        py = {"legacy": root / f".venv-{env}" / "bin" / "python",
+              "uv": root / "envs" / env / ".venv" / "bin" / "python"}[layout]
+        py.parent.mkdir(parents=True, exist_ok=True)
+        py.write_text("#!/bin/sh\n")
+        return {"env": env}
+
+    def test_detects_both_layouts_and_absence(self):
+        import unittest.mock as mock
+        for layout in ("legacy", "uv"):
+            root = Path(tempfile.mkdtemp())
+            method = self._make_method_in(root, layout)
+            with mock.patch.object(tui, "ROOT", root):
+                self.assertTrue(tui._has_env(method), layout)
+        with mock.patch.object(tui, "ROOT", Path(tempfile.mkdtemp())):
+            self.assertFalse(tui._has_env({"env": "erisforge"}))
+
+
 class TestStore(unittest.TestCase):
     def test_slug_repo(self):
         s = store.slug("SmolLM2-135M", "erisforge", "ErisForge (doux)")

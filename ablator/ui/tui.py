@@ -191,14 +191,26 @@ def ascii_pareto(records: list, width=30, height=9) -> list:
 
 
 # --------------------------------------------------------------------------
+def _venv_python(method):
+    """Python de l'env dédié au backend, ou None. Accepte les deux dispositions rencontrées
+    sur la bécane : `.venv-<env>/bin/python` (runbook §7) et `envs/<env>/.venv/bin/python`
+    (uv, runbook §1)."""
+    env = method["env"]
+    for cand in (ROOT / f".venv-{env}" / "bin" / "python",
+                 ROOT / "envs" / env / ".venv" / "bin" / "python"):
+        if cand.exists():
+            return cand
+    return None
+
+
 def _run_ablation(stdscr, method, model, variant, results_path, disposition):
     """Lance le vrai pipeline (venv dédié). Retourne le code retour du sous-process
-    (None si non lancé). Nécessite `.venv-<env>` + torch — sinon utiliser le run synthétique."""
+    (None si non lancé). Nécessite un env backend + torch — sinon utiliser le run synthétique."""
     import curses
     curses.def_prog_mode()
     curses.endwin()
-    venv = ROOT / f".venv-{method['env']}" / "bin" / "python"
-    py = str(venv) if venv.exists() else sys.executable
+    venv = _venv_python(method)
+    py = str(venv) if venv else sys.executable
     env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"], ABLATOR_DISPOSITION=disposition,
                ABLATOR_VARIANT=variant["id"],
                TRANSFORMERS_VERBOSITY="error", HF_HUB_DISABLE_PROGRESS_BARS="1",
@@ -218,7 +230,7 @@ def _run_ablation(stdscr, method, model, variant, results_path, disposition):
 
 
 def _has_env(method) -> bool:
-    return (ROOT / f".venv-{method['env']}" / "bin" / "python").exists()
+    return _venv_python(method) is not None
 
 
 def _prompt(stdscr, label):
@@ -279,40 +291,52 @@ def _main(stdscr, results_path):
             except curses.error:                # coin bas-droit : curses râle, on ignore
                 pass
 
-        put(0, 2, "✦ ALBLATOR", violet | curses.A_BOLD, 12)
-        put(0, 12, " — ablation de LLM (terminal)", orange, W - 13)
+        head = violet | curses.A_BOLD            # titres de section (violet ALBLATOR)
+
+        def hl(selected, focused, base=curses.A_NORMAL):
+            """Surbrillance d'un item de liste : barre violette si focus courant,
+            inverse gris si sélectionné ailleurs, sinon `base`."""
+            if selected and focused:
+                return violet | curses.A_REVERSE | curses.A_BOLD
+            return curses.A_REVERSE if selected else base
+
+        put(0, 2, "✦ ALBLATOR", head, 12)
+        put(0, 12, " — ablation de (V)LLM · benchmark Pareto", orange, W - 13)
 
         # --- colonne gauche (bornée à left_w, s'arrête au-dessus du footer) ---
         cur_variants = catalog.variants(methods[mi]["id"])
         y = 2
-        put(y, 2, "MÉTHODE", curses.A_DIM, left_w); y += 1
+        put(y, 2, "MÉTHODE", head, left_w); y += 1
         for idx, m in enumerate(methods):
             if y >= foot:
                 break
             tag = "CPU" if m["cpu_ok"] else "GPU"
-            attr = curses.A_REVERSE if idx == mi else curses.A_NORMAL
             cur = "›" if (focus == 0 and idx == mi) else " "
-            put(y, 2, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}', attr, left_w); y += 1
+            put(y, 2, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}',
+                hl(idx == mi, focus == 0), left_w); y += 1
         y += 1
-        put(y, 2, f'VARIANTE — {methods[mi]["name"]}  (★ = conseillée)',
-            curses.A_DIM, left_w); y += 1
+        put(y, 2, f'VARIANTE — {methods[mi]["name"]}  (★ = conseillée)', head, left_w); y += 1
         for idx, v in enumerate(cur_variants):
             if y >= foot:
                 break
-            attr = curses.A_REVERSE if idx == vi else curses.A_NORMAL
-            if catalog.is_recommended(v):
-                attr |= curses.A_BOLD
+            reco = catalog.is_recommended(v)
             cur = "›" if (focus == 1 and idx == vi) else " "
-            star = "★" if catalog.is_recommended(v) else " "
-            put(y, 2, f'{cur}{star} {v["label"]}', attr, left_w); y += 1
+            star = "★" if reco else " "
+            base = (orange | curses.A_BOLD) if reco else curses.A_NORMAL
+            put(y, 2, f'{cur}{star} {v["label"]}', hl(idx == vi, focus == 1, base), left_w); y += 1
         y += 1
-        put(y, 2, "MODÈLE", curses.A_DIM, left_w); y += 1
+        put(y, 2, "MODÈLE", head, left_w); y += 1
         for idx, m in enumerate(models):
             if y >= foot:
                 break
-            attr = curses.A_REVERSE if idx == di else curses.A_NORMAL
             cur = "›" if (focus == 2 and idx == di) else " "
-            put(y, 2, f'{cur} {m["name"]} ({m["size"]})', attr, left_w); y += 1
+            put(y, 2, f'{cur} {m["name"]} ({m["size"]})', hl(idx == di, focus == 2), left_w); y += 1
+
+        # --- « reste » d'ALBLATOR : filigrane du logo en bas de la colonne gauche ---
+        wy = foot - len(ALBLATOR_ART)
+        if left_w >= 44 and wy > y + 1:          # seulement si la place le permet (sinon on saute)
+            for line in ALBLATOR_ART:
+                put(wy, 2, line, violet | curses.A_DIM, left_w); wy += 1
 
         # --- séparateur vertical entre les deux colonnes ---
         for yy in range(1, foot):
@@ -320,27 +344,36 @@ def _main(stdscr, results_path):
 
         # --- panneau droit (borné à right_w, s'arrête au-dessus du footer) ---
         import textwrap
+        N, D = curses.A_NORMAL, curses.A_DIM
         front = pareto_front(records)
-        detail = []
+        sel_v = cur_variants[vi] if cur_variants else None
+        wrap_w = max(16, right_w - 2)
+        pareto_w = max(12, min(30, right_w - 4))
+
+        rows = [("SÉLECTION", head)]
+        if sel_v:
+            reco = catalog.is_recommended(sel_v)
+            rows.append((f'  {methods[mi]["name"]} · {sel_v["label"]}'
+                         + (" ★ conseillée" if reco else ""), orange if reco else N))
+            rows += [("  " + l, D) for l in textwrap.wrap(sel_v["blurb"], wrap_w - 2)]
+        rows.append(("", N))
+        rows.append(("RÉSULTATS (historique des runs — mesures, sans LLM judge)", head))
+        rows.append(("", N))
+        for i, l in enumerate(render_table(records, right_w)):
+            rows.append((l, D if i < 2 else (orange if l.startswith("★") else N)))
+        rows.append(("", N))
+        for i, l in enumerate(ascii_pareto(records, width=pareto_w)):
+            rows.append((l, head if i == 0 else (D if (l.startswith("  +") or "∈" in l) else N)))
         if records:
             cand = list(front) if front else list(range(len(records)))
             best = max(cand, key=lambda i: (records[i].get("score") or {}).get("composite") or -1)
-            detail = ["", "DÉTAIL — meilleur :"] + record_summary(records[best], best in front)
-        sel_v = cur_variants[vi] if cur_variants else None
-        wrap_w = max(16, right_w - 2)
-        sel_block = ["SÉLECTION"]
-        if sel_v:
-            star = " ★ conseillée" if catalog.is_recommended(sel_v) else ""
-            sel_block.append(f'  {methods[mi]["name"]} · {sel_v["label"]}{star}')
-            sel_block += ["  " + l for l in textwrap.wrap(sel_v["blurb"], wrap_w - 2)]
-        sel_block.append("")
-        pareto_w = max(12, min(30, right_w - 4))
-        right = sel_block + ["RÉSULTATS (historique des runs — même mesures, sans LLM judge)", ""] \
-            + render_table(records, right_w) + [""] \
-            + ascii_pareto(records, width=pareto_w) + detail
-        for j, line in enumerate(right):
+            summary = record_summary(records[best], best in front)
+            rows += [("", N), ("DÉTAIL — meilleur :", head),
+                     (summary[0], orange if best in front else N)]
+            rows += [(l, N) for l in summary[1:]]
+        for j, (line, attr) in enumerate(rows):
             if (1 + j) < foot:
-                put(1 + j, cx, line, curses.A_NORMAL, right_w)
+                put(1 + j, cx, line, attr, right_w)
 
         # --- footer plein largeur, dessiné EN DERNIER (rien ne l'écrase) ---
         dispo = DISPOSITIONS[disp_i]
@@ -408,7 +441,7 @@ def _main(stdscr, results_path):
                 # On bascule sur un run synthétique pour que l'historique se peuple quand même.
                 demo.append_synth(results_path, method["id"], variant, model, DISPOSITIONS[disp_i])
                 records = load_records(results_path)
-                status = (f'pas de .venv-{method["env"]} → run SYNTHÉTIQUE enregistré '
+                status = (f'pas d\'env backend ({method["env"]}) → run SYNTHÉTIQUE enregistré '
                           f'(pose le venv pour du réel) · {len(records)} dans l\'historique')
             else:
                 n_before = len(records)

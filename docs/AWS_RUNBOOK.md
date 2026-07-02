@@ -122,6 +122,11 @@ historique ; `★` = frontière de Pareto ; `~` = record synthétique).
 - **`S` (run démo synthétique)** : record plausible, **marqué `synthetic:true`**, hors-ligne,
   sans poids ni torch — pour démontrer l'UI/le Pareto sans GPU. **À ne pas mélanger aux
   vraies mesures** dans le JSONL livrable (utiliser `--results` séparé pour la démo).
+- **Locale UTF-8** (glyphes logo/★/│/accents) : géré automatiquement — la TUI honore le
+  locale de la session SSH, et si l'instance est en `C` (pas d'UTF-8), elle force `C.UTF-8`
+  (présent sur Amazon Linux/Ubuntu). Rien à exporter. Le statut prévient seulement si
+  AUCUN locale UTF-8 n'est installé (rare). Fond opaque sombre par défaut (lisible en SSH) —
+  touche `B` pour transparent.
 - **Vérif rapide avant démo/passation** : `python3 scripts/smoke_tui.py` (rendu + footer,
   sans crash de layout).
 

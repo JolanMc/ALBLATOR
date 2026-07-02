@@ -11,6 +11,7 @@ Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables 
 """
 from __future__ import annotations
 
+import locale
 import os
 import subprocess
 import sys
@@ -281,7 +282,9 @@ def _main(stdscr, results_path):
     vi = catalog.recommended_index(methods[mi]["id"])   # variante préselectionnée = ★
     focus = 0  # 0 = méthodes, 1 = variantes, 2 = modèles
     records = load_records(results_path)
-    status = "prêt — choisis une méthode et un modèle, puis R"
+    status = ("prêt — choisis une méthode et un modèle, puis R" if _utf8_ok() else
+              "locale non-UTF-8 (aucun C.UTF-8/en_US.UTF-8 dispo) -> glyphes casses ; "
+              "installe un locale UTF-8 sur la machine")
     disp_i = 0                    # index dans DISPOSITIONS
     s3 = os.environ.get("ABLATOR_S3_BUCKET", "")
 
@@ -505,12 +508,41 @@ def _main(stdscr, results_path):
                               f'vois la sortie · [S] pour une démo synthétique')
 
 
+def _utf8_ok() -> bool:
+    """ncurses gère-t-il les glyphes UTF-8 (logo, ★, │, accents) ? Le vrai signal est
+    LC_CTYPE (pas getpreferredencoding, que Python peut coercer en UTF-8 — PEP 538 — même
+    quand ncurses reste en C et rend du mojibake)."""
+    try:
+        return "utf" in (locale.setlocale(locale.LC_CTYPE) or "").lower()
+    except locale.Error:
+        return False
+
+
+def _ensure_utf8_locale():
+    """Fixe un LC_CTYPE UTF-8 pour ncurses. Honore d'abord l'env (LANG/LC_* de la session
+    SSH) ; si absent/non-UTF-8 (instance AWS fraîche en `C`), force C.UTF-8 (dispo par défaut
+    sur Amazon Linux/Ubuntu) -> les glyphes marchent sans que l'user ait à exporter quoi que ce soit."""
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:
+        pass
+    if _utf8_ok():
+        return
+    for cand in ("C.UTF-8", "C.utf8", "en_US.UTF-8", "en_US.utf8"):
+        try:
+            locale.setlocale(locale.LC_CTYPE, cand)
+            return
+        except locale.Error:
+            continue
+
+
 def run(results_path="results/demo_unified.jsonl"):
     """Point d'entrée. Nécessite un vrai terminal (TTY)."""
     try:
         import curses
     except ImportError:
         sys.exit("curses indisponible sur cette plateforme (Windows) — utilise Linux/macOS.")
+    _ensure_utf8_locale()
     if not sys.stdout.isatty():
         sys.exit("ALBLATOR TUI nécessite un terminal interactif (TTY). Lance-le en SSH direct.")
     curses.wrapper(_main, results_path)

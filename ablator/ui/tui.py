@@ -158,10 +158,6 @@ def _run_ablation(stdscr, method, model, variant, results_path, disposition):
     curses.def_prog_mode()
     curses.endwin()
     venv = ROOT / f".venv-{method['env']}" / "bin" / "python"
-    if not venv.exists():
-        # huihui = transformers pur (mêmes deps qu'ErisForge) : réutilise son venv torch
-        # pour la démo CPU locale. L'isolation réelle (envs/huihui, uv) reste sur AWS.
-        venv = ROOT / ".venv-erisforge" / "bin" / "python"
     py = str(venv) if venv.exists() else sys.executable
     env = dict(os.environ, ABLATOR_DEMO_MODEL=model["id"], ABLATOR_DISPOSITION=disposition,
                ABLATOR_VARIANT=variant["id"],

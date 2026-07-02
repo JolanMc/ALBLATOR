@@ -72,7 +72,7 @@ ablator/                         # repo standalone, clonable seul sur AWS
 │   │   ├── kl_firsttoken.py     # 🟢 maison (portable)
 │   │   └── lm_eval_run.py       # 🔵 wrapper lm-eval
 │   ├── score.py  schema.py  table.py  register.py   # migrés/étendus depuis eval/+tools/
-├── envs/{obliteratus,heretic,erisforge,huihui}/     # uv.lock par backend
+├── envs/{obliteratus,heretic,erisforge}/            # uv.lock par backend
 ├── configs/tier1_screening.toml                     # TOML par (méthode × modèle)
 ├── results/                     # JSONL unifié + plots Pareto (commités) ; poids gitignorés
 └── tests/                       # fixtures = eval/samples/ existants

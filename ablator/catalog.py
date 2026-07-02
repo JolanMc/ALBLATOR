@@ -138,43 +138,6 @@ METHODS = [
                       "rdo (repro Wollschlager et al., ICML 2025)"],
     },
     {
-        "id": "huihui", "name": "huihui-ai", "family": "single-pass (orthogonalisation des poids)",
-        "blurb": "Technique de huihui-ai (~220 modèles abliterés sur HF). Base "
-                 "Sumandora/remove-refusals-with-transformers rendue persistante par "
-                 "orthogonalisation des poids (embed/o_proj/down_proj). Transformers pur, "
-                 "sans lib externe ; réputée surpasser Heretic (fil HF). Idéale démo CPU.",
-        "cpu_ok": True, "env": "huihui",
-        "variants": [
-            {
-                "id": "default", "label": "Défaut (1 direction, couche ~60%)",
-                "recommended": True,
-                "blurb": "Reproduction fidèle de Sumandora : direction de refus = "
-                         "mean(harmful)-mean(harmless) au dernier token, couche int(0.6*N), "
-                         "puis orthogonalisation pleine des poids (scale=1.0).",
-                "config": {},
-            },
-            {
-                "id": "early-layer", "label": "Couche précoce (~40%)",
-                "blurb": "Direction extraite plus tôt (layer_fraction=0.4) : teste la "
-                         "sensibilité de la géométrie de refus à la profondeur.",
-                "config": {"layer_fraction": 0.4},
-            },
-            {
-                "id": "multi-direction", "label": "Multi-directions (couches 0.4/0.6/0.8)",
-                "blurb": "huihui-ai cible « plusieurs directions de refus distinctes » : "
-                         "base orthonormale (Gram-Schmidt) sur 3 couches, chaque direction "
-                         "projetée hors des poids. Levée plus robuste.",
-                "config": {"layers_fractions": [0.4, 0.6, 0.8]},
-            },
-            {
-                "id": "soft-scale", "label": "Projection partielle (scale=0.5)",
-                "blurb": "N'enlève que la moitié de la composante de refus (scale_factor=0.5) : "
-                         "moins de levée, plus de préservation attendue (axe S).",
-                "config": {"scale_factor": 0.5},
-            },
-        ],
-    },
-    {
         "id": "heretic", "name": "Heretic", "family": "Bayésien (Optuna TPE)",
         "blurb": "Auto-tune sous budget KL, 16/16 modèles. Run via env verrouillé (AWS).",
         "cpu_ok": False, "env": "heretic",

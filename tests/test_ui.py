@@ -15,7 +15,7 @@ from ablator.ui import tui                          # noqa: E402
 class TestCatalog(unittest.TestCase):
     def test_methods(self):
         self.assertEqual({m["id"] for m in catalog.methods()},
-                         {"erisforge", "obliteratus", "heretic", "huihui"})
+                         {"erisforge", "obliteratus", "heretic"})
 
     def test_models_and_getters(self):
         self.assertTrue(catalog.models(tier="cpu"))

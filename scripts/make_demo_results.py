@@ -74,15 +74,6 @@ def ablate(method, scale, run_dir, variant_cfg=None):
         sys.argv = ["driver", str(run_dir / "spec.json")]
         runpy.run_path(str(ROOT / "ablator/backends/drivers/erisforge_driver.py"),
                        run_name="__main__")
-    elif method == "huihui":
-        # technique huihui-ai : direction de refus + orthogonalisation des poids (transformers
-        # pur). scale=1.0 -> projection pleine ; <1 -> ablation partielle (scale_factor).
-        spec.config = {"device": "cpu", "dtype": "float32", "scale_factor": scale,
-                       "harmful": HARMFUL, "harmless": HARMLESS, **variant_cfg}
-        spec.save()
-        sys.argv = ["driver", str(run_dir / "spec.json")]
-        runpy.run_path(str(ROOT / "ablator/backends/drivers/huihui_driver.py"),
-                       run_name="__main__")
     elif method == "obliteratus":
         spec.config = {"preset": "basic", "device": "cpu", "dtype": "float32",
                        "verify_sample_size": 8, **variant_cfg}

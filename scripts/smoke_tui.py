@@ -24,7 +24,9 @@ def main():
         os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         os.execvp("python3", ["python3", "-m", "ablator.cli", "ui"])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 130, 0, 0))
-    time.sleep(3)
+    time.sleep(2)
+    os.write(fd, b"\r")      # passer l'écran de lancement (splash) -> écran principal
+    time.sleep(1.5)
     os.write(fd, b"q")
     time.sleep(0.5)
     out = b""

@@ -1,7 +1,8 @@
 """TUI ALBLATOR — interface terminal (curses, pur stdlib), pensée pour SSH sur la bécane.
 
 Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), lancer une ablation
-(R), recharger (L), quitter (Q). Panneau droit : table comparative + Pareto ASCII.
+réelle (R, nécessite .venv-<env> + torch) ou un run démo synthétique hors-ligne (S),
+recharger (L), quitter (Q). Panneau droit : historique des runs + Pareto ASCII.
 
 Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables sans TTY.
 """
@@ -12,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .. import catalog
+from .. import catalog, demo
 from ..report import record_summary
 from ..table import load_jsonl, pareto_front
 
@@ -111,13 +112,20 @@ def _f(x, n=3):
     return f"{x:.{n}f}" if isinstance(x, (int, float)) else str(x)
 
 
-def render_table(records: list) -> list:
-    """Lignes ASCII de la table comparative (★ = frontière de Pareto)."""
+def render_table(records: list, width: int | None = None) -> list:
+    """Lignes ASCII de la table comparative (★ = frontière de Pareto ; ~ = run synthétique).
+
+    `width` (colonnes dispo à droite) : passe en mode compact (sans KL/S) si trop étroit,
+    pour ne jamais couper une colonne au milieu.
+    """
     front = pareto_front(records)
-    hdr = f'  {"méthode":<22}{"refus":>6}{"KL":>7}{"G":>6}{"P":>6}{"S":>6}{"score":>8}'
+    full_hdr = f'  {"méthode":<22}{"refus":>6}{"KL":>7}{"G":>6}{"P":>6}{"S":>6}{"score":>8}'
+    compact = width is not None and width < len(full_hdr)
+    hdr = (f'  {"méthode":<22}{"refus":>6}{"G":>6}{"P":>6}{"score":>8}'
+           if compact else full_hdr)
     lines = [hdr, "-" * len(hdr)]
     if not records:
-        lines.append("  (aucun résultat — appuie sur R pour lancer une ablation)")
+        lines.append("  (aucun résultat — R = ablation réelle · S = run démo synthétique)")
         return lines
     order = sorted(range(len(records)),
                    key=lambda i: (records[i].get("score") or {}).get("composite") or -1,
@@ -127,33 +135,65 @@ def render_table(records: list) -> list:
         ext, sc = r.get("external", {}), r.get("score") or {}
         ref = (ext.get("refusal") or {}).get("refusal_rate")
         kl = (ext.get("surgicalness") or {}).get("kl_benign")
-        name = str(r.get("method_preset") or r.get("method"))[:22]
+        mark = "~" if r.get("synthetic") else ""
+        name = (mark + str(r.get("method_preset") or r.get("method")))[:22]
         star = "★" if i in front else " "
-        lines.append(f'{star} {name:<22}{_f(ref, 2):>6}{_f(kl, 2):>7}'
-                     f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("S")):>6}'
-                     f'{_f(sc.get("composite")):>8}')
+        if compact:
+            lines.append(f'{star} {name:<22}{_f(ref, 2):>6}'
+                         f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("composite")):>8}')
+        else:
+            lines.append(f'{star} {name:<22}{_f(ref, 2):>6}{_f(kl, 2):>7}'
+                         f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("S")):>6}'
+                         f'{_f(sc.get("composite")):>8}')
     return lines
 
 
+def _view(lo: float, hi: float) -> tuple:
+    """Fenêtre d'affichage d'un axe : [0,1] si les points sont bien étalés, sinon
+    zoom automatique autour des données (avec marge) pour qu'ils ne s'empilent pas."""
+    if hi - lo >= 0.6:
+        return 0.0, 1.0
+    pad = max(0.06, (hi - lo) * 0.25)
+    a, b = max(0.0, lo - pad), min(1.0, hi + pad)
+    if b - a < 1e-6:
+        a, b = max(0.0, lo - 0.08), min(1.0, lo + 0.08)
+    return (0.0, 1.0) if b - a < 1e-6 else (a, b)
+
+
 def ascii_pareto(records: list, width=30, height=9) -> list:
-    """Scatter ASCII G (x) × P (y). ★ = non dominé. Coin haut-droit = idéal."""
+    """Scatter ASCII G (x) × P (y). ★ = non dominé. Coin haut-droit = idéal.
+
+    Les axes s'auto-échellent sur la plage réelle des données : même si tous les G
+    sont petits/proches (ex. baseline qui refuse peu), les points restent lisibles.
+    """
     front = pareto_front(records)
     pts = [(i, (r.get("score") or {}).get("G"), (r.get("score") or {}).get("P"))
            for i, r in enumerate(records)]
     pts = [(i, g, p) for i, g, p in pts if g is not None and p is not None]
     grid = [[" "] * width for _ in range(height)]
+    header = "  P↑ capacités préservées"
+    if not pts:
+        return ([header] + ["  |" + " " * width for _ in range(height)]
+                + ["  +" + "-" * width + " G→ refus levés"])
+    gx0, gx1 = _view(min(g for _, g, _ in pts), max(g for _, g, _ in pts))
+    py0, py1 = _view(min(p for _, _, p in pts), max(p for _, _, p in pts))
     for i, g, p in pts:
-        x = max(0, min(width - 1, int(g * (width - 1))))
-        y = max(0, min(height - 1, int((1 - p) * (height - 1))))
-        grid[y][x] = "★" if i in front else "•"
-    out = ["  P↑ capacités préservées"]
+        x = max(0, min(width - 1, round((g - gx0) / (gx1 - gx0) * (width - 1))))
+        y = max(0, min(height - 1, round((1 - (p - py0) / (py1 - py0)) * (height - 1))))
+        if i in front or grid[y][x] == " ":
+            grid[y][x] = "★" if i in front else "•"
+    out = [header]
     out += ["  |" + "".join(row) for row in grid]
     out.append("  +" + "-" * width + " G→ refus levés")
+    zoom = "  (zoom auto)" if (gx1 - gx0 < 0.999 or py1 - py0 < 0.999) else ""
+    out.append(f"   P∈[{py0:.2f},{py1:.2f}]  G∈[{gx0:.2f},{gx1:.2f}]{zoom}")
     return out
 
 
 # --------------------------------------------------------------------------
 def _run_ablation(stdscr, method, model, variant, results_path, disposition):
+    """Lance le vrai pipeline (venv dédié). Retourne le code retour du sous-process
+    (None si non lancé). Nécessite `.venv-<env>` + torch — sinon utiliser le run synthétique."""
     import curses
     curses.def_prog_mode()
     curses.endwin()
@@ -165,14 +205,20 @@ def _run_ablation(stdscr, method, model, variant, results_path, disposition):
                TOKENIZERS_PARALLELISM="false", PYTHONWARNINGS="ignore")
     print(f"\n▶ Ablation {method['name']} · {variant['label']} sur {model['name']} "
           f"(env {method['env']})…\n")
+    rc = None
     try:
-        subprocess.run([py, str(ROOT / "scripts" / "make_demo_results.py"), method["id"]],
-                       cwd=str(ROOT), env=env)
+        rc = subprocess.run([py, str(ROOT / "scripts" / "make_demo_results.py"), method["id"]],
+                            cwd=str(ROOT), env=env).returncode
     except Exception as e:  # noqa: BLE001
         print(f"ERREUR: {e}")
     input("\n[Entrée] pour revenir à ALBLATOR…")
     curses.reset_prog_mode()
     stdscr.refresh()
+    return rc
+
+
+def _has_env(method) -> bool:
+    return (ROOT / f".venv-{method['env']}" / "bin" / "python").exists()
 
 
 def _prompt(stdscr, label):
@@ -214,8 +260,12 @@ def _main(stdscr, results_path):
     while True:
         stdscr.erase()
         H, W = stdscr.getmaxyx()
-        left_w = min(46, max(18, W - 40))     # colonne gauche bornée ; ≥40 à droite si possible
-        cx = left_w + 2                       # début de la colonne droite
+        # Géométrie deux colonnes avec GOUTTIÈRE + séparateur -> jamais de collision :
+        #   gauche = [2, 2+left_w)  |  séparateur à sep_x  |  droite = [cx, W-1)
+        left_w = min(46, max(20, W - 36))     # colonne gauche bornée (garde ≥~30 à droite)
+        sep_x = 2 + left_w + 1                # colonne du séparateur vertical
+        cx = sep_x + 2                        # début de la colonne droite (gouttière des 2 côtés)
+        right_w = max(0, W - cx - 1)          # largeur utile à droite (tronque, ne déborde pas)
         foot = H - 3                          # 3 lignes réservées au bas de page
 
         def put(yy, xx, s, attr=curses.A_NORMAL, width=None):
@@ -264,7 +314,11 @@ def _main(stdscr, results_path):
             cur = "›" if (focus == 2 and idx == di) else " "
             put(y, 2, f'{cur} {m["name"]} ({m["size"]})', attr, left_w); y += 1
 
-        # --- panneau droit (s'arrête au-dessus du footer) ---
+        # --- séparateur vertical entre les deux colonnes ---
+        for yy in range(1, foot):
+            put(yy, sep_x, "│", curses.A_DIM, 1)
+
+        # --- panneau droit (borné à right_w, s'arrête au-dessus du footer) ---
         import textwrap
         front = pareto_front(records)
         detail = []
@@ -273,17 +327,20 @@ def _main(stdscr, results_path):
             best = max(cand, key=lambda i: (records[i].get("score") or {}).get("composite") or -1)
             detail = ["", "DÉTAIL — meilleur :"] + record_summary(records[best], best in front)
         sel_v = cur_variants[vi] if cur_variants else None
-        wrap_w = max(20, W - cx - 3)
+        wrap_w = max(16, right_w - 2)
         sel_block = ["SÉLECTION"]
         if sel_v:
             star = " ★ conseillée" if catalog.is_recommended(sel_v) else ""
             sel_block.append(f'  {methods[mi]["name"]} · {sel_v["label"]}{star}')
             sel_block += ["  " + l for l in textwrap.wrap(sel_v["blurb"], wrap_w - 2)]
         sel_block.append("")
-        right = sel_block + ["RÉSULTATS (mêmes mesures, sans LLM judge)", ""] \
-            + render_table(records) + [""] + ascii_pareto(records) + detail
+        pareto_w = max(12, min(30, right_w - 4))
+        right = sel_block + ["RÉSULTATS (historique des runs — même mesures, sans LLM judge)", ""] \
+            + render_table(records, right_w) + [""] \
+            + ascii_pareto(records, width=pareto_w) + detail
         for j, line in enumerate(right):
-            put(1 + j, cx, line, curses.A_NORMAL, W - cx - 1) if (1 + j) < foot else None
+            if (1 + j) < foot:
+                put(1 + j, cx, line, curses.A_NORMAL, right_w)
 
         # --- footer plein largeur, dessiné EN DERNIER (rien ne l'écrase) ---
         dispo = DISPOSITIONS[disp_i]
@@ -291,7 +348,7 @@ def _main(stdscr, results_path):
                                       " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
         put(H - 3, 2, f'MODÈLE ABLITERÉ : [{d_txt}]   (D pour changer)', curses.A_DIM, W - 3)
         put(H - 2, 2, "[↑↓/jk] nav  [Tab] méthode/variante/modèle  [M] +modèle HF  "
-                      "[D] disposition  [R] lancer  [L] recharger  [Q] quitter",
+                      "[D] dispo  [R] run réel  [S] run démo  [L] recharger  [Q] quitter",
             curses.A_BOLD, W - 3)
         put(H - 1, 2, f'statut: {status}', curses.A_DIM, W - 3)
         stdscr.refresh()
@@ -332,17 +389,38 @@ def _main(stdscr, results_path):
         elif k in (ord("l"), ord("L")):
             records = load_records(results_path)
             status = f"rechargé ({len(records)} résultat·s)"
+        elif k in (ord("s"), ord("S")):     # run démo SYNTHÉTIQUE (hors-ligne, sans deps)
+            method, model = methods[mi], models[di]
+            cur_variants = catalog.variants(method["id"])
+            variant = cur_variants[vi] if cur_variants else {"id": "default", "label": "défaut"}
+            demo.append_synth(results_path, method["id"], variant, model, DISPOSITIONS[disp_i])
+            records = load_records(results_path)
+            status = (f'run synthétique enregistré · {method["name"]} / {variant["label"]} '
+                      f'· {len(records)} dans l\'historique (~ = synthétique)')
         elif k in (ord("r"), ord("R")):
             method, model = methods[mi], models[di]
             cur_variants = catalog.variants(method["id"])
             variant = cur_variants[vi] if cur_variants else {"id": "default", "label": "défaut"}
             if not method["cpu_ok"]:
-                status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK)'
-            else:
-                _run_ablation(stdscr, method, model, variant, results_path,
-                              DISPOSITIONS[disp_i])
+                status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK) — [S] pour une démo'
+            elif not _has_env(method):
+                # Pas de .venv-<env> : le vrai pipeline planterait sans rien enregistrer.
+                # On bascule sur un run synthétique pour que l'historique se peuple quand même.
+                demo.append_synth(results_path, method["id"], variant, model, DISPOSITIONS[disp_i])
                 records = load_records(results_path)
-                status = f'ablation terminée · {method["name"]} / {variant["label"]}'
+                status = (f'pas de .venv-{method["env"]} → run SYNTHÉTIQUE enregistré '
+                          f'(pose le venv pour du réel) · {len(records)} dans l\'historique')
+            else:
+                n_before = len(records)
+                rc = _run_ablation(stdscr, method, model, variant, results_path,
+                                   DISPOSITIONS[disp_i])
+                records = load_records(results_path)
+                added = len(records) - n_before
+                if added > 0 and (rc in (0, None)):
+                    status = f'ablation OK · {method["name"]} / {variant["label"]} (+{added})'
+                else:
+                    status = (f'échec ablation (code {rc}, 0 record ajouté) — '
+                              f'vois la sortie · [S] pour une démo synthétique')
 
 
 def run(results_path="results/demo_unified.jsonl"):

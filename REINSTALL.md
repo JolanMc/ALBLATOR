@@ -6,8 +6,13 @@ Tout le reste — code, `vendor/`, versions figées — l'est.
 
 ## 1. Prérequis
 - Python **3.12** (`python3.12`) — les venvs ont été gelés sous 3.12.3.
-- Le dossier `vendor/` présent (inclus dans le zip) : contient les sources
-  `ErisForge/`, `OBLITERATUS/`, `heretic/`.
+- Les sources `vendor/` (`ErisForge/`, `OBLITERATUS/`, `heretic/`).
+  **`vendor/` est gitignoré** → absent d'un `git clone` ou d'un zip git-aware.
+  Récupère-les aux commits épinglés :
+  ```bash
+  bash scripts/fetch_vendor.sh
+  ```
+  (`reinstall_envs.sh` l'appelle aussi automatiquement si `vendor/` manque.)
 
 ## 2. Recréer les venvs (versions à l'identique)
 ```bash

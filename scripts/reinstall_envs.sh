@@ -15,6 +15,12 @@ cd "$PROJECT_ROOT"
 PY="${PYTHON:-python3.12}"
 command -v "$PY" >/dev/null 2>&1 || { echo "❌ $PY introuvable (installe Python 3.12)"; exit 1; }
 
+# vendor/ est gitignoré -> absent d'un git clone / zip git-aware. On le récupère au besoin.
+if [ ! -d "vendor/ErisForge" ] || [ ! -d "vendor/OBLITERATUS" ]; then
+  echo "ℹ vendor/ incomplet -> récupération des sources upstream…"
+  bash "$PROJECT_ROOT/scripts/fetch_vendor.sh"
+fi
+
 # Chemin absolu d'origine du gel, à réécrire vers le PROJECT_ROOT courant (portabilité AWS).
 FROZEN_ORIGIN="/home/jolan-m/ablator"
 

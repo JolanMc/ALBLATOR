@@ -1,9 +1,9 @@
 """TUI ALBLATOR — interface terminal (curses, pur stdlib), pensée pour SSH sur la bécane.
 
 Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), lancer une ablation
-réelle (R, nécessite .venv-<env> + torch), exporter le résumé (E), recharger (L), basculer
-le fond opaque/transparent (B), quitter (Q). Panneau droit : historique des runs + Pareto
-ASCII. Fond opaque sombre par défaut (lisible même terminal transparent/chargé) ; couleurs :
+réelle (R, nécessite .venv-<env> + torch), exporter le résumé (E), recharger (L),
+quitter (Q). Panneau droit : historique des runs + Pareto ASCII. Fond opaque sombre
+(lisible même terminal transparent/chargé) ; couleurs :
 violet = titres, orange = ★/frontière, vert = run réel, rouge = méthode GPU (indispo local).
 
 Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables sans TTY.
@@ -38,9 +38,8 @@ SUBTITLE = "ABLATION DE (V)LLM · MULTI-MÉTHODES · BENCHMARK PARETO"
 def _init_colors(opaque=True):
     """Palette (256c) avec repli 8-couleurs. Renvoie {nom: attr} + `_bg` (fond).
 
-    `opaque=True` : fond sombre explicite + avant-plan clair -> lisible même si le terminal
-    est transparent ou chargé (le défaut, pensé pour la démo). `opaque=False` : fond du
-    terminal (-1), transparent (touche B pour basculer)."""
+    `opaque=True` (défaut) : fond sombre explicite + avant-plan clair -> lisible même si le
+    terminal est transparent ou chargé (SSH). `opaque=False` : fond du terminal (-1)."""
     import curses
     if not curses.has_colors():
         return {}
@@ -284,11 +283,10 @@ def _prompt(stdscr, label):
 def _main(stdscr, results_path):
     import curses
     curses.curs_set(0)
-    opaque = True
-    colors = _init_colors(opaque)
+    colors = _init_colors()
     if not _splash(stdscr, colors):
         return
-    stdscr.bkgd(" ", colors.get("_bg", curses.A_NORMAL))     # fond opaque (une fois ; réappliqué sur B)
+    stdscr.bkgd(" ", colors.get("_bg", curses.A_NORMAL))     # fond opaque sombre (lisibilité)
     methods, models = catalog.methods(), catalog.models()
     mi = di = 0
     vi = catalog.recommended_index(methods[mi]["id"])   # variante préselectionnée = ★
@@ -432,7 +430,7 @@ def _main(stdscr, results_path):
         put(H - 4, 2 + len(pref), f'[{d_txt}]  (D)', orange | curses.A_BOLD, max(0, W - 3 - len(pref)))
         segs = [("[↑↓/jk] nav  [Tab] listes  [M] +modèle  [D] dispo  ", norm | curses.A_BOLD),
                 ("[R] ablation réelle  ", green | curses.A_BOLD),
-                ("[E] export  [L] recharger  [B] fond  [Q] quitter", norm | curses.A_BOLD)]
+                ("[E] export  [L] recharger  [Q] quitter", norm | curses.A_BOLD)]
         xx = 2
         for txt, a in segs:
             put(H - 3, xx, txt, a, max(0, W - 1 - xx)); xx += len(txt)
@@ -483,11 +481,6 @@ def _main(stdscr, results_path):
         elif k in (ord("e"), ord("E")):     # export « résultats » (metrics papier + G/P/S)
             out = export_summary(records, results_path)
             status = f"résumé exporté → {out} ({len(records)} modèle·s)"
-        elif k in (ord("b"), ord("B")):     # bascule fond opaque <-> transparent
-            opaque = not opaque
-            colors = _init_colors(opaque)
-            stdscr.bkgd(" ", colors.get("_bg", curses.A_NORMAL))
-            status = f"fond : {'opaque (lisible)' if opaque else 'transparent'}"
         elif k in (ord("r"), ord("R")):
             method, model = methods[mi], models[di]
             cur_variants = catalog.variants(method["id"])

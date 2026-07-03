@@ -66,7 +66,7 @@ comparative + le Pareto ASCII**. Marche en SSH direct sur la bécane headless.
 ablator ui                                   # TUI plein écran (nécessite un vrai TTY)
 # générer des résultats démo réels (petit modèle aligné) que la TUI affichera :
 ABLATOR_DEMO_MODEL=Qwen/Qwen2.5-0.5B-Instruct \
-  .venv-erisforge/bin/python scripts/make_demo_results.py erisforge 1.0 "ErisForge (fort)"
+  .venv-erisforge/bin/python scripts/run_cpu_ablation.py erisforge 1.0 "ErisForge (fort)"
 ```
 
 > Démo CPU : le pipeline (refus marqueurs · KL · préservation-ppl) tourne en réel sur

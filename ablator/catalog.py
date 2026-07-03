@@ -194,10 +194,6 @@ def get_method(mid: str) -> dict | None:
     return next((m for m in METHODS if m["id"] == mid), None)
 
 
-def get_model(mid: str) -> dict | None:
-    return next((m for m in MODELS if m["id"] == mid), None)
-
-
 def get_variant(mid: str, vid: str) -> dict | None:
     method = get_method(mid)
     if not method:

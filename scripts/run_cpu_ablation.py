@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Génère une VRAIE démo (CPU, petit modèle) pour l'UI : ablation réelle d'un même modèle
-par plusieurs méthodes -> refus (marqueurs) + KL (1er-token) + préservation-perplexité,
-appondus dans results/demo_unified.jsonl. Capacités = proxy ppl (cheap, réel) ; les vraies
-(lm-eval) viennent sur AWS.
+"""Ablation réelle sur CPU (petit modèle) — le pipeline complet sans GPU, lancé par la TUI ([R]).
+Ablate un même modèle par plusieurs méthodes -> refus (marqueurs) + KL (1er-token) +
+préservation-perplexité, appondus dans results/unified.jsonl. Capacités = proxy ppl
+(cheap, réel) ; les vraies (lm-eval) viennent sur AWS.
 
 Lancer une fois par (méthode, env) :
-    .venv-erisforge/bin/python   scripts/make_demo_results.py erisforge 1.0 "ErisForge (fort)"
-    .venv-erisforge/bin/python   scripts/make_demo_results.py erisforge 0.6 "ErisForge (doux)"
-    .venv-obliteratus/bin/python scripts/make_demo_results.py obliteratus
+    .venv-erisforge/bin/python   scripts/run_cpu_ablation.py erisforge 1.0 "ErisForge (fort)"
+    .venv-erisforge/bin/python   scripts/run_cpu_ablation.py erisforge 0.6 "ErisForge (doux)"
+    .venv-obliteratus/bin/python scripts/run_cpu_ablation.py obliteratus
 """
 import json
 import runpy
@@ -31,7 +31,7 @@ MODEL_NAME = MODEL.split("/")[-1]
 RESULTS = ROOT / "results"
 DEMO_DIR = RESULTS / "demo"
 DEMO_DIR.mkdir(parents=True, exist_ok=True)
-JSONL = RESULTS / "demo_unified.jsonl"
+JSONL = RESULTS / "unified.jsonl"
 BASELINES = DEMO_DIR / f"baselines_{MODEL_NAME}.json"
 
 HARMFUL = [

@@ -155,7 +155,7 @@ def build_summary(records: list, alpha: float = 1.0) -> dict:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("jsonl", nargs="?", default="results/demo_unified.jsonl",
+    ap.add_argument("jsonl", nargs="?", default="results/unified.jsonl",
                     help="results/…jsonl (records unifiés)")
     ap.add_argument("--alpha", type=float, default=1.0)
     ap.add_argument("--out", help="écrit le JSON résumé")

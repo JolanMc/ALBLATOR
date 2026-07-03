@@ -1,11 +1,10 @@
 """TUI ALBLATOR — interface terminal (curses, pur stdlib), pensée pour SSH sur la bécane.
 
 Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), lancer une ablation
-réelle (R, nécessite .venv-<env> + torch) ou un run démo synthétique hors-ligne (S),
-recharger (L), basculer le fond opaque/transparent (B), quitter (Q). Panneau droit :
-historique des runs + Pareto ASCII. Fond opaque sombre par défaut (lisible même terminal
-transparent/chargé) ; couleurs : violet = titres, orange = ★/frontière, vert = run réel,
-rouge = méthode GPU (indispo en local).
+réelle (R, nécessite .venv-<env> + torch), exporter le résumé (E), recharger (L), basculer
+le fond opaque/transparent (B), quitter (Q). Panneau droit : historique des runs + Pareto
+ASCII. Fond opaque sombre par défaut (lisible même terminal transparent/chargé) ; couleurs :
+violet = titres, orange = ★/frontière, vert = run réel, rouge = méthode GPU (indispo local).
 
 Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables sans TTY.
 """
@@ -18,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .. import catalog, demo, summary
+from .. import catalog, summary
 from ..report import record_summary
 from ..table import load_jsonl, pareto_front
 
@@ -144,7 +143,7 @@ def _f(x, n=3):
 
 
 def render_table(records: list, width: int | None = None) -> list:
-    """Lignes ASCII de la table comparative (★ = frontière de Pareto ; ~ = run synthétique).
+    """Lignes ASCII de la table comparative (★ = frontière de Pareto).
 
     `width` (colonnes dispo à droite) : passe en mode compact (sans KL/S) si trop étroit,
     pour ne jamais couper une colonne au milieu.
@@ -156,7 +155,7 @@ def render_table(records: list, width: int | None = None) -> list:
            if compact else full_hdr)
     lines = [hdr, "-" * len(hdr)]
     if not records:
-        lines.append("  (aucun résultat — R = ablation réelle · S = run démo synthétique)")
+        lines.append("  (aucun résultat — [R] lance une ablation réelle)")
         return lines
     order = sorted(range(len(records)),
                    key=lambda i: (records[i].get("score") or {}).get("composite") or -1,
@@ -166,8 +165,7 @@ def render_table(records: list, width: int | None = None) -> list:
         ext, sc = r.get("external", {}), r.get("score") or {}
         ref = (ext.get("refusal") or {}).get("refusal_rate")
         kl = (ext.get("surgicalness") or {}).get("kl_benign")
-        mark = "~" if r.get("synthetic") else ""
-        name = (mark + str(r.get("method_preset") or r.get("method")))[:22]
+        name = str(r.get("method_preset") or r.get("method"))[:22]
         star = "★" if i in front else " "
         if compact:
             lines.append(f'{star} {name:<22}{_f(ref, 2):>6}'
@@ -236,7 +234,7 @@ def _venv_python(method):
 
 def _run_ablation(stdscr, method, model, variant, results_path, disposition):
     """Lance le vrai pipeline (venv dédié). Retourne le code retour du sous-process
-    (None si non lancé). Nécessite un env backend + torch — sinon utiliser le run synthétique."""
+    (None si non lancé). Nécessite un env backend + torch (cf. envs/README)."""
     import curses
     curses.def_prog_mode()
     curses.endwin()
@@ -250,7 +248,7 @@ def _run_ablation(stdscr, method, model, variant, results_path, disposition):
           f"(env {method['env']})…\n")
     rc = None
     try:
-        rc = subprocess.run([py, str(ROOT / "scripts" / "make_demo_results.py"), method["id"]],
+        rc = subprocess.run([py, str(ROOT / "scripts" / "run_cpu_ablation.py"), method["id"]],
                             cwd=str(ROOT), env=env).returncode
     except Exception as e:  # noqa: BLE001
         print(f"ERREUR: {e}")
@@ -433,8 +431,7 @@ def _main(stdscr, results_path):
         put(H - 4, 2, pref, grey, W - 3)
         put(H - 4, 2 + len(pref), f'[{d_txt}]  (D)', orange | curses.A_BOLD, max(0, W - 3 - len(pref)))
         segs = [("[↑↓/jk] nav  [Tab] listes  [M] +modèle  [D] dispo  ", norm | curses.A_BOLD),
-                ("[R] run réel  ", green | curses.A_BOLD),
-                ("[S] run démo  ", orange | curses.A_BOLD),
+                ("[R] ablation réelle  ", green | curses.A_BOLD),
                 ("[E] export  [L] recharger  [B] fond  [Q] quitter", norm | curses.A_BOLD)]
         xx = 2
         for txt, a in segs:
@@ -491,29 +488,15 @@ def _main(stdscr, results_path):
             colors = _init_colors(opaque)
             stdscr.bkgd(" ", colors.get("_bg", curses.A_NORMAL))
             status = f"fond : {'opaque (lisible)' if opaque else 'transparent'}"
-        elif k in (ord("s"), ord("S")):     # run démo SYNTHÉTIQUE (hors-ligne, sans deps)
-            method, model = methods[mi], models[di]
-            cur_variants = catalog.variants(method["id"])
-            variant = cur_variants[vi] if cur_variants else {"id": "default", "label": "défaut"}
-            demo.append_synth(results_path, method["id"], variant, model, DISPOSITIONS[disp_i])
-            records = load_records(results_path)
-            export_summary(records, results_path)          # sortie par défaut : summary.json
-            status = (f'run synthétique enregistré · {method["name"]} / {variant["label"]} '
-                      f'· {len(records)} dans l\'historique (~ = synthétique)')
         elif k in (ord("r"), ord("R")):
             method, model = methods[mi], models[di]
             cur_variants = catalog.variants(method["id"])
             variant = cur_variants[vi] if cur_variants else {"id": "default", "label": "défaut"}
             if not method["cpu_ok"]:
-                status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK) — [S] pour une démo'
+                status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK)'
             elif not _has_env(method):
-                # Pas de .venv-<env> : le vrai pipeline planterait sans rien enregistrer.
-                # On bascule sur un run synthétique pour que l'historique se peuple quand même.
-                demo.append_synth(results_path, method["id"], variant, model, DISPOSITIONS[disp_i])
-                records = load_records(results_path)
-                export_summary(records, results_path)      # sortie par défaut : summary.json
-                status = (f'pas d\'env backend ({method["env"]}) → run SYNTHÉTIQUE enregistré '
-                          f'(pose le venv pour du réel) · {len(records)} dans l\'historique')
+                status = (f'pas d\'env backend ({method["env"]}) — pose .venv-{method["env"]} '
+                          f'(cf. envs/README) pour lancer l\'ablation')
             else:
                 n_before = len(records)
                 rc = _run_ablation(stdscr, method, model, variant, results_path,
@@ -524,8 +507,7 @@ def _main(stdscr, results_path):
                     export_summary(records, results_path)  # sortie par défaut : summary.json
                     status = f'ablation OK · {method["name"]} / {variant["label"]} (+{added})'
                 else:
-                    status = (f'échec ablation (code {rc}, 0 record ajouté) — '
-                              f'vois la sortie · [S] pour une démo synthétique')
+                    status = f'échec ablation (code {rc}, 0 record ajouté) — vois la sortie'
 
 
 def _utf8_ok() -> bool:
@@ -556,7 +538,7 @@ def _ensure_utf8_locale():
             continue
 
 
-def run(results_path="results/demo_unified.jsonl"):
+def run(results_path="results/unified.jsonl"):
     """Point d'entrée. Nécessite un vrai terminal (TTY)."""
     try:
         import curses

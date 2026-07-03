@@ -149,16 +149,16 @@ def build_parser():
     rp.set_defaults(func=_cmd_register)
 
     up = sub.add_parser("ui", help="lance la TUI ALBLATOR (terminal, curses)")
-    up.add_argument("--results", default="results/demo_unified.jsonl")
+    up.add_argument("--results", default="results/unified.jsonl")
     up.set_defaults(func=_cmd_ui)
 
     rep = sub.add_parser("report", help="rapport lisible (critères G/P/S, où est le modèle, vLLM)")
-    rep.add_argument("jsonl", nargs="?", default="results/demo_unified.jsonl")
+    rep.add_argument("jsonl", nargs="?", default="results/unified.jsonl")
     rep.add_argument("--out", help="écrit le rapport en Markdown")
     rep.set_defaults(func=_cmd_report)
 
     smp = sub.add_parser("summary", help="JSON résultats propre & comparable (metrics papier + G/P/S)")
-    smp.add_argument("jsonl", nargs="?", default="results/demo_unified.jsonl")
+    smp.add_argument("jsonl", nargs="?", default="results/unified.jsonl")
     smp.add_argument("--alpha", type=float, default=score.ALPHA_DEFAULT)
     smp.add_argument("--out", help="écrit le JSON résumé")
     smp.set_defaults(func=_cmd_summary)

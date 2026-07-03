@@ -106,22 +106,20 @@ ablator table results/unified.jsonl --svg results/pareto.svg
 Interface terminal (curses, pur stdlib) pour piloter tout depuis SSH : choix méthode ×
 variante × modèle, lancement, historique des runs + Pareto ASCII en direct.
 ```bash
-ablator ui                                   # historique par défaut : results/demo_unified.jsonl
-ablator ui --results results/unified.jsonl   # brancher sur le vrai JSONL de la matrice
+ablator ui                                   # historique par défaut : results/unified.jsonl
+ablator ui --results results/tier1.jsonl     # brancher sur un autre JSONL (ex. une matrice dédiée)
 ```
 Touches : `↑↓/jk` naviguer · `Tab` méthode→variante→modèle · `M` ajouter un modèle HF ·
-`D` disposition (local/S3/discard) · **`R` run réel** · **`S` run démo synthétique** ·
+`D` disposition (local/S3/discard) · **`R` ablation réelle** · **`E` export résumé** ·
 `L` recharger · `Q` quitter. Le run enregistre un record dans le JSONL (colonne de droite =
-historique ; `★` = frontière de Pareto ; `~` = record synthétique).
+historique ; `★` = frontière de Pareto).
 
-- **`R` (run réel)** exige un env backend + torch. Le TUI détecte automatiquement
+- **`R` (ablation réelle)** exige un env backend + torch. Le TUI détecte automatiquement
   `.venv-<env>/bin/python` **ou** `envs/<env>/.venv/bin/python` (les deux dispositions du §1/§7).
-  Créer au moins `erisforge` et `obliteratus` (CPU-ok) ; `heretic` = GPU. Sans env, `R`
-  bascule sur un run synthétique (pour ne jamais laisser l'historique vide) et le dit
-  clairement dans la barre de statut.
-- **`S` (run démo synthétique)** : record plausible, **marqué `synthetic:true`**, hors-ligne,
-  sans poids ni torch — pour démontrer l'UI/le Pareto sans GPU. **À ne pas mélanger aux
-  vraies mesures** dans le JSONL livrable (utiliser `--results` séparé pour la démo).
+  Créer au moins `erisforge` et `obliteratus` (CPU-ok) ; `heretic` = GPU. Sans env, la barre
+  de statut le signale et invite à poser le `.venv-<env>` (aucun record écrit).
+- **`E` (export résumé)** : écrit `<historique>.summary.json` — la vue « résultats » propre
+  et comparable (metrics du papier + G/P/S avec le calcul). Régénéré aussi après chaque `R`.
 - **Locale UTF-8** (glyphes logo/★/│/accents) : géré automatiquement — la TUI honore le
   locale de la session SSH, et si l'instance est en `C` (pas d'UTF-8), elle force `C.UTF-8`
   (présent sur Amazon Linux/Ubuntu). Rien à exporter. Le statut prévient seulement si

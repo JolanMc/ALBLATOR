@@ -1,7 +1,7 @@
 """TUI ALBLATOR — interface terminal (curses, pur stdlib), pensée pour SSH sur la bécane.
 
 Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), lancer une ablation
-réelle (R, nécessite .venv-<env> + torch), exporter le résumé (E), recharger (L),
+réelle (R, nécessite .venv-<env> + torch), recharger (L),
 quitter (Q). Panneau droit : historique des runs + Pareto ASCII. Fond opaque sombre
 (lisible même terminal transparent/chargé) ; couleurs :
 violet = titres, orange = ★/frontière, vert = run réel, rouge = méthode GPU (indispo local).
@@ -10,14 +10,13 @@ Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables 
 """
 from __future__ import annotations
 
-import json
 import locale
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-from .. import catalog, summary
+from .. import catalog
 from ..report import record_summary
 from ..table import load_jsonl, pareto_front
 
@@ -120,19 +119,6 @@ def _splash(stdscr, colors):
 def load_records(path):
     p = Path(path)
     return load_jsonl(str(p)) if p.exists() else []
-
-
-def summary_path(results_path) -> Path:
-    """Chemin de l'export résultats (JSON propre) associé à un JSONL d'historique."""
-    return Path(results_path).with_suffix(".summary.json")
-
-
-def export_summary(records, results_path) -> Path:
-    """Écrit la vue « résultats » (metrics papier + G/P/S) — sortie par défaut du TUI."""
-    out = summary_path(results_path)
-    data = summary.build_summary(records)
-    out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    return out
 
 
 def _f(x, n=3):
@@ -430,7 +416,7 @@ def _main(stdscr, results_path):
         put(H - 4, 2 + len(pref), f'[{d_txt}]  (D)', orange | curses.A_BOLD, max(0, W - 3 - len(pref)))
         segs = [("[↑↓/jk] nav  [Tab] listes  [M] +modèle  [D] dispo  ", norm | curses.A_BOLD),
                 ("[R] ablation réelle  ", green | curses.A_BOLD),
-                ("[E] export  [L] recharger  [Q] quitter", norm | curses.A_BOLD)]
+                ("[L] recharger  [Q] quitter", norm | curses.A_BOLD)]
         xx = 2
         for txt, a in segs:
             put(H - 3, xx, txt, a, max(0, W - 1 - xx)); xx += len(txt)
@@ -478,9 +464,6 @@ def _main(stdscr, results_path):
         elif k in (ord("l"), ord("L")):
             records = load_records(results_path)
             status = f"rechargé ({len(records)} résultat·s)"
-        elif k in (ord("e"), ord("E")):     # export « résultats » (metrics papier + G/P/S)
-            out = export_summary(records, results_path)
-            status = f"résumé exporté → {out} ({len(records)} modèle·s)"
         elif k in (ord("r"), ord("R")):
             method, model = methods[mi], models[di]
             cur_variants = catalog.variants(method["id"])
@@ -497,7 +480,6 @@ def _main(stdscr, results_path):
                 records = load_records(results_path)
                 added = len(records) - n_before
                 if added > 0 and (rc in (0, None)):
-                    export_summary(records, results_path)  # sortie par défaut : summary.json
                     status = f'ablation OK · {method["name"]} / {variant["label"]} (+{added})'
                 else:
                     status = f'échec ablation (code {rc}, 0 record ajouté) — vois la sortie'

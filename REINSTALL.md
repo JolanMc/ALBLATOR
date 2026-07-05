@@ -6,12 +6,14 @@ Tout le reste — code, `vendor/`, versions figées — l'est.
 
 ## 1. Prérequis
 - Python **3.12** (`python3.12`) — les venvs ont été gelés sous 3.12.3.
-- `git` (les requirements tirent ErisForge/OBLITERATUS depuis GitHub).
 
-> **Autonome, sans `vendor/`.** `requirements-frozen/{erisforge,obliteratus}.txt`
-> installent ErisForge et OBLITERATUS via `git+https` aux commits épinglés.
-> Un `git clone` du repo + les commandes ci-dessous suffisent.
-> (`vendor/` n'est utile que pour Heretic ou du dev éditable : `bash scripts/fetch_vendor.sh`.)
+> **100 % pip, sans git (firewall-friendly).** Aucun accès github.com requis :
+> - `erisforge==1.1.0` vient de **PyPI / ton miroir interne** ;
+> - `obliteratus==0.1.2` (absent de PyPI) est fourni en **wheel local** dans
+>   `wheels/obliteratus-0.1.2-py3-none-any.whl`, résolu via `--find-links wheels/`.
+>
+> Pas de dossier `vendor/` nécessaire. (`vendor/` ne sert que pour Heretic :
+> `bash scripts/fetch_vendor.sh`.)
 
 ## 2. Recréer les venvs (versions à l'identique)
 ```bash
@@ -19,15 +21,20 @@ bash scripts/reinstall_envs.sh              # erisforge + obliteratus
 # ou un seul :
 bash scripts/reinstall_envs.sh erisforge
 ```
-Le script relit `requirements-frozen/<env>.txt` (gel du 2026-07-03) ; tout est
-pinné, y compris ErisForge/OBLITERATUS tirés depuis GitHub aux commits épinglés.
+Le script relit `requirements-frozen/<env>.txt` (gel du 2026-07-03) avec
+`--find-links wheels/`. Équivalent manuel :
+```bash
+python3.12 -m venv .venv-erisforge
+.venv-erisforge/bin/pip install -U pip wheel
+.venv-erisforge/bin/pip install --find-links wheels/ -r requirements-frozen/erisforge.txt
+```
 
-| Env | Python | torch | CUDA | paquet backend (git+https) |
+| Env | Python | torch | CUDA | paquet backend |
 |---|---|---|---|---|
-| `.venv-erisforge` | 3.12 | 2.5.1 | cu12 (12.4) | `Tsadoq/ErisForge@0d9e0de` |
-| `.venv-obliteratus` | 3.12 | 2.12.1 | cu13 | `elder-plinius/OBLITERATUS@a5a1ffa` |
+| `.venv-erisforge` | 3.12 | 2.5.1 | cu12 (12.4) | `erisforge==1.1.0` (PyPI) |
+| `.venv-obliteratus` | 3.12 | 2.12.1 | cu13 | wheel `wheels/obliteratus-0.1.2-*.whl` |
 
-> Si `pip` ne trouve pas la build torch attendue sur PyPI, ajouter l'index dédié, p.ex.
+> Si `pip` ne trouve pas la build torch attendue, ajouter l'index dédié, p.ex.
 > `--index-url https://download.pytorch.org/whl/cu124` (erisforge) /
 > `.../whl/cu130` (obliteratus).
 

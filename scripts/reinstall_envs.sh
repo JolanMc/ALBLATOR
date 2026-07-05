@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Recrée les environnements virtuels par backend à l'identique (versions figées).
-# AUTONOME : ErisForge/OBLITERATUS sont tirés depuis GitHub (commits épinglés dans
-# requirements-frozen/), donc AUCUN dossier vendor/ n'est nécessaire.
+# 100% PIP, SANS GIT (firewall-friendly) :
+#   - erisforge : erisforge==1.1.0 depuis PyPI / miroir interne
+#   - obliteratus : wheel local wheels/obliteratus-0.1.2-py3-none-any.whl (--find-links)
+# Aucun dossier vendor/ ni accès github.com requis.
 #
 # Usage :
 #   bash scripts/reinstall_envs.sh                 # tous les envs
 #   bash scripts/reinstall_envs.sh erisforge       # un seul
 #
-# Pré-requis : python3.12 + git (pour les 2 paquets git+https).
+# Pré-requis : python3.12.
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,7 +17,6 @@ cd "$PROJECT_ROOT"
 
 PY="${PYTHON:-python3.12}"
 command -v "$PY"  >/dev/null 2>&1 || { echo "❌ $PY introuvable (installe Python 3.12)"; exit 1; }
-command -v git    >/dev/null 2>&1 || { echo "❌ git introuvable (requis pour git+https)"; exit 1; }
 
 reinstall_env() {
   local name="$1"                       # erisforge | obliteratus
@@ -30,7 +31,8 @@ reinstall_env() {
   "$venv/bin/python" -m pip install --upgrade pip wheel >/dev/null
 
   echo "=== [$name] pip install (versions figées, ~quelques min / plusieurs Go CUDA) ==="
-  "$venv/bin/python" -m pip install -r "$req"
+  # --find-links wheels/ : fournit obliteratus (absent de PyPI) sans toucher au reste.
+  "$venv/bin/python" -m pip install --find-links "$PROJECT_ROOT/wheels" -r "$req"
 
   echo "✅ [$name] prêt -> $venv/bin/python"
   echo

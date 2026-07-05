@@ -1,7 +1,7 @@
 certifi==2026.6.17
 charset-normalizer==3.4.7
 einops==0.8.2
-ErisForge @ git+https://github.com/Tsadoq/ErisForge@0d9e0de9980d61312cab0d2f0cc10e7cc27828b2
+erisforge==1.1.0
 filelock==3.29.0
 fsspec==2026.4.0
 hf-xet==1.5.1

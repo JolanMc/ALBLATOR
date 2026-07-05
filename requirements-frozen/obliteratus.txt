@@ -69,6 +69,9 @@ regex==2026.6.28
 requests==2.34.2
 rich==15.0.0
 safetensors==0.8.0
+# tokenizers SentencePiece (Mistral/Llama) : requis par transformers (slow->fast)
+sentencepiece==0.2.0
+protobuf
 scikit-learn==1.9.0
 scipy==1.18.0
 seaborn==0.13.2

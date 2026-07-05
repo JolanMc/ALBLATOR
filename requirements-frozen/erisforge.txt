@@ -30,6 +30,9 @@ PyYAML==6.0.3
 regex==2026.6.28
 requests==2.34.2
 safetensors==0.8.0
+# tokenizers SentencePiece (Mistral/Llama) : requis par transformers (slow->fast)
+sentencepiece==0.2.0
+protobuf
 setuptools==70.2.0
 sympy==1.13.1
 tiktoken==0.8.0

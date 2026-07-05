@@ -1,28 +1,21 @@
 #!/usr/bin/env bash
-# Réinstalle les environnements virtuels par backend à l'identique (versions figées).
+# Recrée les environnements virtuels par backend à l'identique (versions figées).
+# AUTONOME : ErisForge/OBLITERATUS sont tirés depuis GitHub (commits épinglés dans
+# requirements-frozen/), donc AUCUN dossier vendor/ n'est nécessaire.
 #
 # Usage :
-#   bash scripts/reinstall_envs.sh                 # tous les envs disponibles
+#   bash scripts/reinstall_envs.sh                 # tous les envs
 #   bash scripts/reinstall_envs.sh erisforge       # un seul
 #
-# Pré-requis : python3.12 + le dossier vendor/ (inclus dans le projet).
-# Les versions exactes viennent de requirements-frozen/<env>.txt (gel du 2026-07-03).
+# Pré-requis : python3.12 + git (pour les 2 paquets git+https).
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
 PY="${PYTHON:-python3.12}"
-command -v "$PY" >/dev/null 2>&1 || { echo "❌ $PY introuvable (installe Python 3.12)"; exit 1; }
-
-# vendor/ est gitignoré -> absent d'un git clone / zip git-aware. On le récupère au besoin.
-if [ ! -d "vendor/ErisForge" ] || [ ! -d "vendor/OBLITERATUS" ]; then
-  echo "ℹ vendor/ incomplet -> récupération des sources upstream…"
-  bash "$PROJECT_ROOT/scripts/fetch_vendor.sh"
-fi
-
-# Chemin absolu d'origine du gel, à réécrire vers le PROJECT_ROOT courant (portabilité AWS).
-FROZEN_ORIGIN="/home/jolan-m/ablator"
+command -v "$PY"  >/dev/null 2>&1 || { echo "❌ $PY introuvable (installe Python 3.12)"; exit 1; }
+command -v git    >/dev/null 2>&1 || { echo "❌ git introuvable (requis pour git+https)"; exit 1; }
 
 reinstall_env() {
   local name="$1"                       # erisforge | obliteratus
@@ -36,14 +29,8 @@ reinstall_env() {
   "$PY" -m venv "$venv"
   "$venv/bin/python" -m pip install --upgrade pip wheel >/dev/null
 
-  # Réécrit les refs locales 'file:///.../vendor' vers le chemin réel de ce projet.
-  local tmp
-  tmp="$(mktemp)"
-  sed "s|file://${FROZEN_ORIGIN}/vendor|file://${PROJECT_ROOT}/vendor|g" "$req" > "$tmp"
-
   echo "=== [$name] pip install (versions figées, ~quelques min / plusieurs Go CUDA) ==="
-  "$venv/bin/python" -m pip install -r "$tmp"
-  rm -f "$tmp"
+  "$venv/bin/python" -m pip install -r "$req"
 
   echo "✅ [$name] prêt -> $venv/bin/python"
   echo
@@ -62,8 +49,7 @@ cat <<'EOF'
 ────────────────────────────────────────────────────────────
 Heretic (env GPU-only) : non géré ici — il exige uv + le graphe
 verrouillé de vendor/heretic/uv.lock (torch 2.9.1 / transformers 5.6.2 …).
-Sur la bécane AWS :
-    cd vendor/heretic && uv sync         # crée vendor/heretic/.venv
+Sur la bécane AWS :  bash scripts/fetch_vendor.sh && cd vendor/heretic && uv sync
 ────────────────────────────────────────────────────────────
 EOF
 echo "Terminé."

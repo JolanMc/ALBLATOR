@@ -54,7 +54,7 @@ nvidia-nccl-cu13==2.29.7
 nvidia-nvjitlink==13.0.88
 nvidia-nvshmem-cu13==3.4.5
 nvidia-nvtx==13.0.85
-obliteratus @ file:///home/jolan-m/ablator/vendor/OBLITERATUS
+obliteratus @ git+https://github.com/elder-plinius/OBLITERATUS@a5a1ffa5849b442cf188b3c03fd4de71ddf5bdcc
 packaging==26.2
 pandas==3.0.3
 pillow==12.2.0

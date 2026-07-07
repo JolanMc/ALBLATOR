@@ -1,5 +1,9 @@
 __pycache__/
 *.pyc
+
+# Secrets (token HF) — jamais commité ; garder .env.example seulement
+.env
+
 .venv/
 envs/*/.venv/
 .uv/

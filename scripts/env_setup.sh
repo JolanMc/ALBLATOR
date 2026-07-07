@@ -29,7 +29,31 @@ else
   echo "❌ HF_TOKEN vide → les modèles gated (Qwen3-8B, Ministral-8B) échoueront à l'auth."
 fi
 
-# 3. Récap des chemins de cache (utile pour vérifier qu'on écrit sur le bon volume).
+# 3. Secrets additionnels (optionnel) : sourcés SI lisibles par l'utilisateur courant.
+#    NB : `sudo source fichier` s'exécute dans un shell root -> n'exporte rien ici.
+#    Il faut donc que le fichier soit lisible sans sudo (chmod/ACL), sinon on saute.
+if [ -n "${ABLATOR_EXTRA_SECRETS:-}" ]; then
+  if [ -r "$ABLATOR_EXTRA_SECRETS" ]; then
+    set -a; . "$ABLATOR_EXTRA_SECRETS"; set +a
+    echo "✔ secrets additionnels chargés ($ABLATOR_EXTRA_SECRETS)"
+  else
+    echo "⚠  $ABLATOR_EXTRA_SECRETS non lisible (sudo ?) — non chargé"
+  fi
+fi
+
+# 4. Miroir interne : vérifier que le CA est présent, sinon le TLS échouera.
+if [ -n "${HF_ENDPOINT:-}" ]; then
+  echo "✔ HF_ENDPOINT=$HF_ENDPOINT (miroir interne)"
+  _ca="${REQUESTS_CA_BUNDLE:-${SSL_CERT_FILE:-}}"
+  if [ -n "$_ca" ] && [ ! -r "$_ca" ]; then
+    echo "❌ CA bundle introuvable/illisible : $_ca → SSL verify va échouer."
+  elif [ -z "$_ca" ]; then
+    echo "⚠  pas de REQUESTS_CA_BUNDLE/SSL_CERT_FILE — TLS possible seulement si CA système suffit."
+  fi
+  unset _ca
+fi
+
+# 5. Récap des chemins de cache (utile pour vérifier qu'on écrit sur le bon volume).
 echo "   HF_HOME=${HF_HOME:-~/.cache/huggingface (défaut)}   HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-0}"
 
 unset _src _ROOT

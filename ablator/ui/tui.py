@@ -1,8 +1,8 @@
 """TUI ALBLATOR — interface terminal (curses, pur stdlib), pensée pour SSH sur la bécane.
 
-Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), lancer une ablation
-réelle (R, nécessite .venv-<env> + torch), recharger (L),
-quitter (Q). Panneau droit : historique des runs + Pareto ASCII. Fond opaque sombre
+Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), installer l'env du
+backend (I, appelle scripts/install_backend.sh), lancer une ablation réelle (R, nécessite
+.venv-<env> + torch), recharger (L), quitter (Q). Panneau droit : historique des runs + Pareto ASCII. Fond opaque sombre
 (lisible même terminal transparent/chargé) ; couleurs :
 violet = titres, orange = ★/frontière, vert = run réel, rouge = méthode GPU (indispo local).
 
@@ -243,6 +243,25 @@ def _run_ablation(stdscr, method, model, variant, results_path, disposition):
     return rc
 
 
+def _install_env(stdscr, method):
+    """Installe l'env du backend sélectionné SANS quitter le TUI (touche [I]).
+    Shell-out vers scripts/install_backend.sh (pip figé / uv selon la méthode)."""
+    import curses
+    curses.def_prog_mode()
+    curses.endwin()
+    print(f"\n▶ Installation de l'env backend « {method['id']} »…\n")
+    rc = None
+    try:
+        rc = subprocess.run(["bash", str(ROOT / "scripts" / "install_backend.sh"), method["id"]],
+                            cwd=str(ROOT), env=dict(os.environ)).returncode
+    except Exception as e:  # noqa: BLE001
+        print(f"ERREUR: {e}")
+    input("\n[Entrée] pour revenir à ALBLATOR…")
+    curses.reset_prog_mode()
+    stdscr.refresh()
+    return rc
+
+
 def _has_env(method) -> bool:
     return _venv_python(method) is not None
 
@@ -415,6 +434,7 @@ def _main(stdscr, results_path):
         put(H - 4, 2, pref, grey, W - 3)
         put(H - 4, 2 + len(pref), f'[{d_txt}]  (D)', orange | curses.A_BOLD, max(0, W - 3 - len(pref)))
         segs = [("[↑↓/jk] nav  [Tab] listes  [M] +modèle  [D] dispo  ", norm | curses.A_BOLD),
+                ("[I] installer env  ", orange | curses.A_BOLD),
                 ("[R] ablation réelle  ", green | curses.A_BOLD),
                 ("[L] recharger  [Q] quitter", norm | curses.A_BOLD)]
         xx = 2
@@ -464,6 +484,15 @@ def _main(stdscr, results_path):
         elif k in (ord("l"), ord("L")):
             records = load_records(results_path)
             status = f"rechargé ({len(records)} résultat·s)"
+        elif k in (ord("i"), ord("I")):     # installer l'env du backend sélectionné
+            method = methods[mi]
+            if _has_env(method):
+                status = f'{method["name"]} : env déjà installé (R pour ablater)'
+            else:
+                rc = _install_env(stdscr, method)
+                status = (f'env {method["id"]} installé (R pour ablater)' if rc in (0, None)
+                          and _has_env(method) else
+                          f'échec install {method["id"]} (code {rc}) — vois la sortie')
         elif k in (ord("r"), ord("R")):
             method, model = methods[mi], models[di]
             cur_variants = catalog.variants(method["id"])
@@ -471,8 +500,8 @@ def _main(stdscr, results_path):
             if not method["cpu_ok"]:
                 status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK)'
             elif not _has_env(method):
-                status = (f'pas d\'env backend ({method["env"]}) — pose .venv-{method["env"]} '
-                          f'(cf. envs/README) pour lancer l\'ablation')
+                status = (f'pas d\'env backend ({method["env"]}) — appuie sur [I] pour '
+                          f'l\'installer, puis R')
             else:
                 n_before = len(records)
                 rc = _run_ablation(stdscr, method, model, variant, results_path,

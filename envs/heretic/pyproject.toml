@@ -7,5 +7,7 @@ dependencies = [
     "heretic-llm",      # À PINNER (==x.y.z) sur AWS d'après la version testée
     "torch",
     "transformers",
-    "vllm",
+    # vllm RETIRÉ : inutile à l'ablation (heretic mesure le KL via transformers).
+    # Son wheel aarch64 (Graviton/g5g) casse le sync uv derrière firewall. Le serving/éval
+    # vLLM se fait à part (endpoint dédié), pas dans l'env d'ablation.
 ]

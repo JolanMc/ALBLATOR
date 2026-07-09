@@ -53,7 +53,24 @@ if [ -n "${HF_ENDPOINT:-}" ]; then
   unset _ca
 fi
 
-# 5. Récap des chemins de cache (utile pour vérifier qu'on écrit sur le bon volume).
+# 5. Index PyPI interne pour uv (heretic). uv N'utilise PAS pip.conf -> sinon il tape
+#    sur pythonhosted.org (firewall -> Connection reset). On lui repointe le miroir de pip.
+if [ -z "${UV_DEFAULT_INDEX:-}${UV_INDEX_URL:-}" ]; then
+  _idx="${PIP_INDEX_URL:-}"
+  [ -z "$_idx" ] && _idx="$(python3.12 -m pip config get global.index-url 2>/dev/null || true)"
+  [ -z "$_idx" ] && _idx="$(pip config get global.index-url 2>/dev/null || true)"
+  if [ -n "$_idx" ]; then
+    export UV_DEFAULT_INDEX="$_idx" UV_INDEX_URL="$_idx" PIP_INDEX_URL="$_idx"
+    echo "✔ uv/pip -> miroir interne ($_idx)"
+  else
+    echo "⚠  aucun index PyPI interne détecté → uv ira sur PyPI public (firewall probable)."
+    echo "   Renseigne UV_DEFAULT_INDEX dans .env (URL du miroir Artifactory PyPI)."
+  fi
+  unset _idx
+fi
+export UV_NATIVE_TLS=1   # uv lit le magasin de certifs système (CA d'entreprise)
+
+# 6. Récap des chemins de cache (utile pour vérifier qu'on écrit sur le bon volume).
 echo "   HF_HOME=${HF_HOME:-~/.cache/huggingface (défaut)}   HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-0}"
 
 unset _src _ROOT

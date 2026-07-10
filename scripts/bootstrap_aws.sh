@@ -58,6 +58,26 @@ else
 fi
 
 # --------------------------------------------------------------------------
+step "1b. Commande 'ablator' (lanceur, sans install — PEP668/firewall-proof)"
+# core = pur stdlib -> pas besoin de pip install (qui casse sur externally-managed).
+# On expose bin/ablator (= python3.12 -m ablator depuis le repo) et on le lie sur le PATH.
+if [ "${STATUS[py]}" = "OK" ]; then
+  chmod +x "$ROOT/bin/ablator"
+  if echo ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
+    mkdir -p "$HOME/.local/bin"; ln -sfn "$ROOT/bin/ablator" "$HOME/.local/bin/ablator"
+    hash -r 2>/dev/null || true
+    echo "✔ 'ablator' -> ~/.local/bin/ablator (sur le PATH)"
+  else
+    echo "ℹ  'ablator' dispo via $ROOT/bin/ablator (ajoute bin/ au PATH, sinon: python3.12 -m ablator …)"
+  fi
+  "$ROOT/bin/ablator" --version >/dev/null 2>&1 \
+    && { echo "✔ lanceur OK"; mark ablator "OK"; } \
+    || { echo "❌ lanceur KO"; mark ablator "FAIL"; }
+else
+  echo "⏭  sauté (python3.12 manquant)"; mark ablator "SKIP"
+fi
+
+# --------------------------------------------------------------------------
 step "2. erisforge + obliteratus (pip figé, wheels locaux)"
 if [ "${STATUS[py]}" = "OK" ]; then
   bash "$ROOT/scripts/reinstall_envs.sh" erisforge obliteratus \
@@ -106,7 +126,9 @@ printf "  %-14s %-10s %-10s\n" "erisforge"   "${STATUS[erisforge_i]:-?}"   "${ST
 printf "  %-14s %-10s %-10s\n" "obliteratus" "${STATUS[obliteratus_i]:-?}" "${STATUS[obliteratus_v]:-—}"
 printf "  %-14s %-10s %-10s\n" "heretic"     "${STATUS[heretic_i]:-?}"     "${STATUS[heretic_v]:-—}"
 echo
-echo "  env HF: ${STATUS[env]:-?}   python: ${STATUS[py]:-?}   uv: ${STATUS[uv]:-?}"
+echo "  env HF: ${STATUS[env]:-?}   python: ${STATUS[py]:-?}   uv: ${STATUS[uv]:-?}   ablator: ${STATUS[ablator]:-?}"
+echo
+echo "  Lancer le TUI :   ablator ui   (ou, sans install : cd $ROOT && python3.12 -m ablator ui)"
 echo
 echo "  Smoke-tests complets (téléchargent un tiny-model via le miroir HF) :"
 echo "    .venv-erisforge/bin/python   scripts/smoke_erisforge_cpu.py"

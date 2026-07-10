@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Lanceur 'ablator' SANS install — contourne PEP 668 (externally-managed) et le firewall.
+# Le core ablator est pur stdlib : `python3.12 -m ablator` depuis le repo suffit. Ce script
+# ne fait que se placer à la racine du repo (pour l'import du package) et relayer les args.
+#
+# Utilisation :
+#   bin/ablator ui                 # depuis n'importe où via le chemin
+#   ablator ui                     # si bin/ (ou un symlink) est sur le PATH
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$HERE" && exec "${PYTHON:-python3.12}" -m ablator "$@"

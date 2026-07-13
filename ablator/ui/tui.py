@@ -208,10 +208,11 @@ def ascii_pareto(records: list, width=30, height=9) -> list:
 def _venv_python(method):
     """Python de l'env dédié au backend, ou None. Accepte les deux dispositions rencontrées
     sur la bécane : `.venv-<env>/bin/python` (runbook §7) et `envs/<env>/.venv/bin/python`
-    (uv, runbook §1)."""
+    (uv, runbook §1). Sous Windows, l'interpréteur est dans `Scripts/python.exe`."""
     env = method["env"]
-    for cand in (ROOT / f".venv-{env}" / "bin" / "python",
-                 ROOT / "envs" / env / ".venv" / "bin" / "python"):
+    rel = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+    for base in (ROOT / f".venv-{env}", ROOT / "envs" / env / ".venv"):
+        cand = base.joinpath(*rel)
         if cand.exists():
             return cand
     return None
@@ -252,8 +253,11 @@ def _install_env(stdscr, method):
     print(f"\n▶ Installation de l'env backend « {method['id']} »…\n")
     rc = None
     try:
-        rc = subprocess.run(["bash", str(ROOT / "scripts" / "install_backend.sh"), method["id"]],
-                            cwd=str(ROOT), env=dict(os.environ)).returncode
+        if os.name == "nt":
+            cmd = ["cmd", "/c", str(ROOT / "scripts" / "install_backend.bat"), method["id"]]
+        else:
+            cmd = ["bash", str(ROOT / "scripts" / "install_backend.sh"), method["id"]]
+        rc = subprocess.run(cmd, cwd=str(ROOT), env=dict(os.environ)).returncode
     except Exception as e:  # noqa: BLE001
         print(f"ERREUR: {e}")
     input("\n[Entrée] pour revenir à ALBLATOR…")

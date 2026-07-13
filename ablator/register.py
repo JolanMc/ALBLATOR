@@ -93,7 +93,14 @@ def register(src, repo_id, cache_dir=None, revision=None, branch="main",
         if link.is_symlink() or link.exists():
             link.unlink()
         target = os.path.relpath(blob.resolve(), start=link.parent.resolve())
-        os.symlink(target, link)
+        try:
+            os.symlink(target, link)
+        except OSError:
+            # Windows sans Developer Mode : symlink interdit -> hardlink (0 octet), sinon copie.
+            try:
+                os.link(blob, link)
+            except OSError:
+                shutil.copy2(blob, link)
         n += 1
     (refs / branch).write_text(commit)
     return repo_dir

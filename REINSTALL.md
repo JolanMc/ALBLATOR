@@ -1,5 +1,10 @@
 # Réinstaller les environnements (après zip / transfert AWS)
 
+> **Nouveau parcours recommandé** : installe d'abord la TUI (`bash scripts/install_tui.sh`,
+> ou `scripts\install_tui.bat` sous Windows) puis installe l'env de **chaque méthode depuis
+> la TUI** (touche `[I]`). Ce document décrit la voie « manuelle / tout d'un coup » ci-dessous.
+> Détails Windows/CPU/firewall : [`WINDOWS.md`](WINDOWS.md).
+
 Les venvs (`.venv-erisforge`, `.venv-obliteratus`) et les poids de sortie
 (`results/ablator/models/`) **ne sont pas dans le zip** (trop lourds, régénérables).
 Tout le reste — code, `vendor/`, versions figées — l'est.

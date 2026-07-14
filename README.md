@@ -9,6 +9,36 @@ Chaque run produit *au passage* un modèle complet directement utilisable en inf
 
 Plan détaillé & décisions : [`PLAN.md`](PLAN.md) · schéma : [`docs/ablator_architecture.excalidraw`](docs/ablator_architecture.excalidraw).
 
+## Installation (en 2 temps)
+
+**Prérequis** : Python **3.12** (+ un miroir PyPI/HF interne renseigné dans `.env` si
+firewall — `cp .env.example .env`). L'exécution GPU vit sur AWS ; la TUI tourne partout.
+
+**1. Installer la TUI** (core = pur stdlib, une commande) :
+
+| OS | commande |
+|---|---|
+| Linux / AWS | `bash scripts/install_tui.sh` |
+| Windows (PC sans GPU, cf. [`WINDOWS.md`](WINDOWS.md)) | `scripts\install_tui.bat` |
+
+Crée `.venv-core` (la « maison » de la TUI) et le lanceur `ablator`. Aucun backend lourd
+n'est installé à ce stade.
+
+**2. Installer l'env de chaque méthode DEPUIS la TUI** :
+
+```bash
+ablator ui            # (ou bin/ablator ui  ;  Windows : bin\ablator.bat ui)
+```
+
+Dans la TUI : sélectionne une méthode puis appuie sur **`[I]`** pour installer son venv
+(`.venv-<méthode>`) **à la demande**, puis **`[R]`** pour lancer l'ablation. Chaque méthode
+a ses pins `torch`/`transformers` incompatibles → **un venv isolé par méthode**, installé
+quand tu en as besoin (pas tout d'un coup).
+
+> **Tout installer d'un coup** (sans passer par la TUI) : `bash scripts/bootstrap_aws.sh`
+> (Linux/GPU) ou `scripts\bootstrap_windows.bat` (Windows/CPU). Détails Windows/firewall :
+> [`WINDOWS.md`](WINDOWS.md) · réinstallation des venvs : [`REINSTALL.md`](REINSTALL.md).
+
 ## État : M0 (briques portables, sans GPU)
 
 Implémenté et testé sur fixtures :
@@ -59,8 +89,9 @@ Adaptateurs alignés sur les **vraies** CLI/API upstream et validés en réel su
 ## UI ALBLATOR (terminal — pensée SSH bécane)
 
 `ablator ui` lance une **TUI curses** (pur stdlib, aucune dépendance) : choisir une méthode
-(cartes CPU/GPU) et un modèle (↑↓/jk, Tab), lancer l'ablation (**R**), lire la **table
-comparative + le Pareto ASCII**. Marche en SSH direct sur la bécane headless.
+(cartes CPU/GPU) et un modèle (↑↓/jk, Tab), **installer l'env de la méthode (`[I]`)**, lancer
+l'ablation (**`[R]`**), lire la **table comparative + le Pareto ASCII**. Marche en SSH direct
+sur la bécane headless. C'est l'étape 2 de l'install (cf. [Installation](#installation-en-2-temps)).
 
 ```bash
 ablator ui                                   # TUI plein écran (nécessite un vrai TTY)

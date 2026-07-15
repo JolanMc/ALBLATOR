@@ -1,4 +1,4 @@
-# Schéma JSON unifié — benchmark d'ablation ablated
+# Schéma JSON unifié — benchmark d'ablation
 
 Un *record* par run `(méthode × preset × modèle)`. Chaque outil d'ablation a sa propre
 sortie → on **mappe tout** vers ce schéma, qui alimente la table de comparaison, le

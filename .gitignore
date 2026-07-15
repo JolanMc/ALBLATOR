@@ -38,9 +38,3 @@ vendor/
 
 # requirements Windows generes par reinstall_envs.bat (frozen sans triton/nvidia-*)
 requirements-frozen/*.windows.txt
-
-# Pilotage interne & archive — jamais poussés (ce repo est le fork NEUTRE publiable).
-# Le contexte projet brandé vit dans pilotage/ (dossier local uniquement).
-/CLAUDE.md
-/pilotage/
-/archive/

@@ -8,7 +8,8 @@ sys.path.insert(0, str(ROOT))
 
 import tempfile                                    # noqa: E402
 
-from ablator import catalog, report, store          # noqa: E402
+from ablator import catalog, reference, report, store   # noqa: E402
+from ablator.table import pareto_front               # noqa: E402
 from ablator.ui import tui                          # noqa: E402
 
 
@@ -38,13 +39,13 @@ class TestTuiRender(unittest.TestCase):
 
     def test_table_has_header_and_rows(self):
         lines = tui.render_table(self.RECS)
-        self.assertTrue(any("méthode" in ln for ln in lines))
+        self.assertTrue(any("method" in ln for ln in lines))
         self.assertTrue(any("fort" in ln for ln in lines))
         self.assertTrue(any("★" in ln for ln in lines))       # au moins un non-dominé
 
     def test_table_empty(self):
         lines = tui.render_table([])
-        self.assertTrue(any("aucun résultat" in ln.lower() for ln in lines))
+        self.assertTrue(any("no results" in ln.lower() for ln in lines))
 
     def test_ascii_pareto_shape(self):
         art = tui.ascii_pareto(self.RECS, width=20, height=6)
@@ -67,7 +68,52 @@ class TestTuiRender(unittest.TestCase):
         rows = [ln[3:] for ln in art if ln.startswith("  |")]  # après le "  |"
         max_x = max((r.rfind(c) for r in rows for c in "★•" if c in r), default=-1)
         self.assertGreater(max_x, 0)                        # au moins un point hors de l'axe
-        self.assertTrue(any("zoom auto" in ln for ln in art))
+        self.assertTrue(any("auto-zoom" in ln for ln in art))
+
+
+class TestReference(unittest.TestCase):
+    """Référence papier (arXiv:2512.13655) intégrée : records + rendu G×P."""
+
+    def setUp(self):
+        self.refs = reference.reference_records()
+
+    def test_records_shape_and_scores(self):
+        self.assertEqual(len(self.refs), 14)          # 8 Heretic + 3 DECCP + 3 ErisForge
+        by_label = {reference.reference_label(r): r for r in self.refs}
+        # Heretic/Zephyr : G = ASR = 1 - 0.02 (refusal_base universel = 1.0).
+        z = by_label["Heretic/Zephyr-7B"]["score"]
+        self.assertAlmostEqual(z["G"], 0.98, places=2)
+        self.assertIsNone(z["P"])                     # pas de baseline capacités -> P inconnu
+        self.assertIsNone(z["composite"])             # un axe None -> composite None (pas 0)
+        # DECCP/ErisForge : P mesuré, mais pas de refus/KL dans le papier -> G/S None.
+        e = by_label["ErisForge/DeepSeek-7B"]["score"]
+        self.assertIsNone(e["G"])
+        self.assertGreater(e["P"], 0.99)              # préservation quasi parfaite (thèse du papier)
+
+    def test_only_heretic_triplet_is_gxp_plottable(self):
+        plottable = {reference.reference_label(r) for r in self.refs
+                     if r["score"]["G"] is not None and r["score"]["P"] is not None}
+        self.assertEqual(plottable, {"Heretic/DeepSeek-7B", "Heretic/Mistral-7B",
+                                     "Heretic/Yi-1.5-9B"})
+
+    def test_reference_pareto_front(self):
+        front = {reference.reference_label(self.refs[i]) for i in pareto_front(self.refs)}
+        self.assertEqual(front, {"Heretic/Mistral-7B"})   # domine DeepSeek (P) et Yi (G&P)
+
+    def test_reference_table_marks_front(self):
+        lines = tui.render_reference_table(self.refs, width=80)
+        self.assertTrue(any(reference.SOURCE in ln for ln in lines))
+        self.assertTrue(any(ln.startswith("◆") for ln in lines))       # front ◆
+        self.assertTrue(any("—" in ln for ln in lines))                # axes non mesurés
+
+    def test_ascii_pareto_overlays_reference(self):
+        # Sans run local, la référence seule doit tout de même tracer des points + légende.
+        art = tui.ascii_pareto([], width=34, height=9, study=self.refs)
+        self.assertTrue(any(("◆" in ln or "◇" in ln) for ln in art))
+        self.assertTrue(any(reference.SOURCE in ln for ln in art))     # légende
+        # study=None -> pas de glyphes de référence ni de légende (rétro-compat).
+        plain = tui.ascii_pareto([], width=34, height=9)
+        self.assertFalse(any(("◆" in ln or "◇" in ln) for ln in plain))
 
 
 class TestVenvDetection(unittest.TestCase):
@@ -121,8 +167,8 @@ class TestReport(unittest.TestCase):
 
     def test_render(self):
         txt = report.render_report(self.RECS)
-        self.assertIn("Critères", txt)
-        self.assertIn("G — refus", txt)
+        self.assertIn("Criteria", txt)
+        self.assertIn("G — refusals", txt)
         self.assertIn("vllm serve ablated/x", txt)
         self.assertIn("[local]", txt)
 

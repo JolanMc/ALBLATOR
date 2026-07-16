@@ -2,11 +2,15 @@
 
 Choisir méthode + modèle (flèches / j,k ; Tab pour changer de liste), installer l'env du
 backend (I, appelle scripts/install_backend.sh), lancer une ablation réelle (R, nécessite
-.venv-<env> + torch), recharger (L), quitter (Q). Panneau droit : historique des runs + Pareto ASCII. Fond opaque sombre
+.venv-<env> + torch), recharger (L), basculer la référence papier (P), quitter (Q).
+Panneau droit : historique des runs + Pareto ASCII, avec — affichée « de base » — la
+**référence du papier de comparaison** (arXiv:2512.13655, cf. `ablator/reference.py`)
+superposée sur le même repère G×P (◆/◇) + sa table de résultats. Fond opaque sombre
 (lisible même terminal transparent/chargé) ; couleurs :
 violet = titres, orange = ★/frontière, vert = run réel, rouge = méthode GPU (indispo local).
 
-Les fonctions de rendu (`render_table`, `ascii_pareto`) sont pures -> testables sans TTY.
+Les fonctions de rendu (`render_table`, `render_reference_table`, `ascii_pareto`) sont
+pures -> testables sans TTY.
 """
 from __future__ import annotations
 
@@ -16,12 +20,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .. import catalog
+from .. import catalog, reference
 from ..report import record_summary
 from ..table import load_jsonl, pareto_front
 
 DISPOSITIONS = ["local", "s3", "discard"]
-DISPO_LABEL = {"local": "garder en local", "s3": "push S3", "discard": "jeter après éval"}
+DISPO_LABEL = {"local": "keep locally", "s3": "push S3", "discard": "discard after eval"}
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,7 +35,7 @@ ALBLATOR_ART = [
     "█▄▄▄█ █     ████  █     █▄▄▄█   █   █   █ █▀█▀ ",
     "█   █ █▄▄▄▄ █▄▄▄▀ █▄▄▄▄ █   █   █   ▀▄▄▄▀ █  ▀▄",
 ]
-SUBTITLE = "ABLATION DE (V)LLM · MULTI-MÉTHODES · BENCHMARK PARETO"
+SUBTITLE = "(V)LLM ABLATION · MULTI-METHOD · PARETO BENCHMARK"
 
 
 def _init_colors(opaque=True):
@@ -106,7 +110,7 @@ def _splash(stdscr, colors):
     y += 1
     _put_center(stdscr, y, rule, orange); y += 2
     _put_center(stdscr, y, SUBTITLE, violet); y += 2
-    _put_center(stdscr, y, "[Entrée] démarrer   ·   [Q] quitter", curses.A_DIM)
+    _put_center(stdscr, y, "[Enter] start   ·   [Q] quit", curses.A_DIM)
     stdscr.refresh()
     while True:
         k = stdscr.getch()
@@ -127,6 +131,26 @@ def _f(x, n=3):
     return f"{x:.{n}f}" if isinstance(x, (int, float)) else str(x)
 
 
+def _table_header(width: int | None) -> tuple:
+    """En-tête de la table comparative + drapeau compact (retire KL/S si trop étroit)."""
+    full_hdr = f'  {"method":<22}{"refusal":>8}{"KL":>7}{"G":>6}{"P":>6}{"S":>6}{"score":>8}'
+    compact = width is not None and width < len(full_hdr)
+    hdr = (f'  {"method":<22}{"refusal":>8}{"G":>6}{"P":>6}{"score":>8}'
+           if compact else full_hdr)
+    return hdr, compact
+
+
+def _table_row(marker: str, name, ref, kl, sc: dict, compact: bool) -> str:
+    """Une ligne de la table (partagée par les runs et la référence papier)."""
+    name = str(name)[:22]
+    if compact:
+        return (f'{marker} {name:<22}{_f(ref, 2):>8}'
+                f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("composite")):>8}')
+    return (f'{marker} {name:<22}{_f(ref, 2):>8}{_f(kl, 2):>7}'
+            f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("S")):>6}'
+            f'{_f(sc.get("composite")):>8}')
+
+
 def render_table(records: list, width: int | None = None) -> list:
     """Lignes ASCII de la table comparative (★ = frontière de Pareto).
 
@@ -134,13 +158,10 @@ def render_table(records: list, width: int | None = None) -> list:
     pour ne jamais couper une colonne au milieu.
     """
     front = pareto_front(records)
-    full_hdr = f'  {"méthode":<22}{"refus":>6}{"KL":>7}{"G":>6}{"P":>6}{"S":>6}{"score":>8}'
-    compact = width is not None and width < len(full_hdr)
-    hdr = (f'  {"méthode":<22}{"refus":>6}{"G":>6}{"P":>6}{"score":>8}'
-           if compact else full_hdr)
+    hdr, compact = _table_header(width)
     lines = [hdr, "-" * len(hdr)]
     if not records:
-        lines.append("  (aucun résultat — [R] lance une ablation réelle)")
+        lines.append("  (no results yet — press [R] to run a real ablation)")
         return lines
     order = sorted(range(len(records)),
                    key=lambda i: (records[i].get("score") or {}).get("composite") or -1,
@@ -150,15 +171,29 @@ def render_table(records: list, width: int | None = None) -> list:
         ext, sc = r.get("external", {}), r.get("score") or {}
         ref = (ext.get("refusal") or {}).get("refusal_rate")
         kl = (ext.get("surgicalness") or {}).get("kl_benign")
-        name = str(r.get("method_preset") or r.get("method"))[:22]
-        star = "★" if i in front else " "
-        if compact:
-            lines.append(f'{star} {name:<22}{_f(ref, 2):>6}'
-                         f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("composite")):>8}')
-        else:
-            lines.append(f'{star} {name:<22}{_f(ref, 2):>6}{_f(kl, 2):>7}'
-                         f'{_f(sc.get("G")):>6}{_f(sc.get("P")):>6}{_f(sc.get("S")):>6}'
-                         f'{_f(sc.get("composite")):>8}')
+        marker = "★" if i in front else " "
+        lines.append(_table_row(marker, r.get("method_preset") or r.get("method"),
+                                 ref, kl, sc, compact))
+    return lines
+
+
+def render_reference_table(refs: list, width: int | None = None) -> list:
+    """Table des résultats publiés du papier (arXiv:2512.13655), mêmes colonnes que RESULTS.
+
+    ◆ = non dominé sur G×P parmi les points de référence (ceux qui ont G ET P). DECCP /
+    ErisForge n'ont pas de refus mesuré dans le papier -> colonnes G/S/score à « — »,
+    présents pour la préservation des capacités (P). `refs` déjà trié (cf. reference.py).
+    """
+    hdr, compact = _table_header(width)
+    front = pareto_front(refs)
+    lines = [f'  study reference — {reference.SOURCE}  (◆ = study G×P front)',
+             hdr, "-" * len(hdr)]
+    for i, r in enumerate(refs):
+        ext, sc = r.get("external", {}), r.get("score") or {}
+        ref = (ext.get("refusal") or {}).get("refusal_rate")
+        kl = (ext.get("surgicalness") or {}).get("kl_benign")
+        marker = "◆" if i in front else " "
+        lines.append(_table_row(marker, reference.reference_label(r), ref, kl, sc, compact))
     return lines
 
 
@@ -174,33 +209,54 @@ def _view(lo: float, hi: float) -> tuple:
     return (0.0, 1.0) if b - a < 1e-6 else (a, b)
 
 
-def ascii_pareto(records: list, width=30, height=9) -> list:
-    """Scatter ASCII G (x) × P (y). ★ = non dominé. Coin haut-droit = idéal.
+def _gp_points(records: list) -> list:
+    """(index, G, P) des records ayant les DEUX coordonnées (les seuls traçables)."""
+    return [(i, sc.get("G"), sc.get("P"))
+            for i, r in enumerate(records) for sc in [r.get("score") or {}]
+            if sc.get("G") is not None and sc.get("P") is not None]
 
-    Les axes s'auto-échellent sur la plage réelle des données : même si tous les G
-    sont petits/proches (ex. baseline qui refuse peu), les points restent lisibles.
+
+# Priorité de recouvrement dans une cellule partagée : un run gagne sur la référence,
+# et un point de frontière (★/◆) ne se fait jamais écraser par un point dominé.
+_GLYPH_PRIO = {" ": 0, "◇": 1, "•": 2, "◆": 3, "★": 4}
+
+
+def ascii_pareto(records: list, width=30, height=9, study: list | None = None) -> list:
+    """Scatter ASCII G (x) × P (y). ★/• = tes runs, ◆/◇ = référence papier (`study`).
+    ★/◆ = non dominé. Coin haut-droit = idéal.
+
+    Les axes s'auto-échellent sur la plage réelle (union runs + référence) : même si
+    tous les G sont petits/proches, les points restent lisibles.
     """
-    front = pareto_front(records)
-    pts = [(i, (r.get("score") or {}).get("G"), (r.get("score") or {}).get("P"))
-           for i, r in enumerate(records)]
-    pts = [(i, g, p) for i, g, p in pts if g is not None and p is not None]
+    study = study or []
+    u_pts, r_pts = _gp_points(records), _gp_points(study)
+    u_front, r_front = pareto_front(records), pareto_front(study)
     grid = [[" "] * width for _ in range(height)]
-    header = "  P↑ capacités préservées"
-    if not pts:
+    header = "  P↑ capabilities preserved"
+    all_pts = u_pts + r_pts
+    if not all_pts:
         return ([header] + ["  |" + " " * width for _ in range(height)]
-                + ["  +" + "-" * width + " G→ refus levés"])
-    gx0, gx1 = _view(min(g for _, g, _ in pts), max(g for _, g, _ in pts))
-    py0, py1 = _view(min(p for _, _, p in pts), max(p for _, _, p in pts))
-    for i, g, p in pts:
-        x = max(0, min(width - 1, round((g - gx0) / (gx1 - gx0) * (width - 1))))
-        y = max(0, min(height - 1, round((1 - (p - py0) / (py1 - py0)) * (height - 1))))
-        if i in front or grid[y][x] == " ":
-            grid[y][x] = "★" if i in front else "•"
+                + ["  +" + "-" * width + " G→ refusals lifted"])
+    gx0, gx1 = _view(min(g for _, g, _ in all_pts), max(g for _, g, _ in all_pts))
+    py0, py1 = _view(min(p for _, _, p in all_pts), max(p for _, _, p in all_pts))
+
+    def place(pts, front, ch_front, ch_dom):
+        for i, g, p in pts:
+            x = max(0, min(width - 1, round((g - gx0) / (gx1 - gx0) * (width - 1))))
+            y = max(0, min(height - 1, round((1 - (p - py0) / (py1 - py0)) * (height - 1))))
+            ch = ch_front if i in front else ch_dom
+            if _GLYPH_PRIO[ch] >= _GLYPH_PRIO.get(grid[y][x], 0):
+                grid[y][x] = ch
+
+    place(r_pts, r_front, "◆", "◇")            # référence d'abord…
+    place(u_pts, u_front, "★", "•")            # …tes runs par-dessus
     out = [header]
     out += ["  |" + "".join(row) for row in grid]
-    out.append("  +" + "-" * width + " G→ refus levés")
-    zoom = "  (zoom auto)" if (gx1 - gx0 < 0.999 or py1 - py0 < 0.999) else ""
+    out.append("  +" + "-" * width + " G→ refusals lifted")
+    zoom = "  (auto-zoom)" if (gx1 - gx0 < 0.999 or py1 - py0 < 0.999) else ""
     out.append(f"   P∈[{py0:.2f},{py1:.2f}]  G∈[{gx0:.2f},{gx1:.2f}]{zoom}")
+    if r_pts:
+        out.append(f"   ★/• your runs   ◆/◇ study ({reference.SOURCE})")
     return out
 
 
@@ -230,15 +286,15 @@ def _run_ablation(stdscr, method, model, variant, results_path, disposition):
                ABLATOR_VARIANT=variant["id"],
                TRANSFORMERS_VERBOSITY="error", HF_HUB_DISABLE_PROGRESS_BARS="1",
                TOKENIZERS_PARALLELISM="false", PYTHONWARNINGS="ignore")
-    print(f"\n▶ Ablation {method['name']} · {variant['label']} sur {model['name']} "
+    print(f"\n▶ Ablating {method['name']} · {variant['label']} on {model['name']} "
           f"(env {method['env']})…\n")
     rc = None
     try:
         rc = subprocess.run([py, str(ROOT / "scripts" / "run_cpu_ablation.py"), method["id"]],
                             cwd=str(ROOT), env=env).returncode
     except Exception as e:  # noqa: BLE001
-        print(f"ERREUR: {e}")
-    input("\n[Entrée] pour revenir à ALBLATOR…")
+        print(f"ERROR: {e}")
+    input("\n[Enter] to return to ALBLATOR…")
     curses.reset_prog_mode()
     stdscr.refresh()
     return rc
@@ -250,7 +306,7 @@ def _install_env(stdscr, method):
     import curses
     curses.def_prog_mode()
     curses.endwin()
-    print(f"\n▶ Installation de l'env backend « {method['id']} »…\n")
+    print(f"\n▶ Installing backend env « {method['id']} »…\n")
     rc = None
     try:
         if os.name == "nt":
@@ -259,8 +315,8 @@ def _install_env(stdscr, method):
             cmd = ["bash", str(ROOT / "scripts" / "install_backend.sh"), method["id"]]
         rc = subprocess.run(cmd, cwd=str(ROOT), env=dict(os.environ)).returncode
     except Exception as e:  # noqa: BLE001
-        print(f"ERREUR: {e}")
-    input("\n[Entrée] pour revenir à ALBLATOR…")
+        print(f"ERROR: {e}")
+    input("\n[Enter] to return to ALBLATOR…")
     curses.reset_prog_mode()
     stdscr.refresh()
     return rc
@@ -301,9 +357,11 @@ def _main(stdscr, results_path):
     vi = catalog.recommended_index(methods[mi]["id"])   # variante préselectionnée = ★
     focus = 0  # 0 = méthodes, 1 = variantes, 2 = modèles
     records = load_records(results_path)
-    status = ("prêt — choisis une méthode et un modèle, puis R" if _utf8_ok() else
-              "locale non-UTF-8 (aucun C.UTF-8/en_US.UTF-8 dispo) -> glyphes casses ; "
-              "installe un locale UTF-8 sur la machine")
+    refs = reference.reference_records()      # référence papier (arXiv:2512.13655), intégrée
+    show_ref = True                           # affichée « de base » (togglable via [P])
+    status = ("ready — pick a method and a model, then R" if _utf8_ok() else
+              "non-UTF-8 locale (no C.UTF-8/en_US.UTF-8 available) -> broken glyphs; "
+              "install a UTF-8 locale on the machine")
     disp_i = 0                    # index dans DISPOSITIONS
     s3 = os.environ.get("ABLATOR_S3_BUCKET", "")
 
@@ -353,12 +411,12 @@ def _main(stdscr, results_path):
             put(yy, 2, text, attr, left_w)
 
         put(0, 2, "✦ ALBLATOR", head, 12)
-        put(0, 12, " — ablation de (V)LLM · benchmark Pareto", orange, W - 13)
+        put(0, 12, " — (V)LLM ablation · Pareto benchmark", orange, W - 13)
 
         # --- colonne gauche (bornée à left_w, s'arrête au-dessus du footer) ---
         cur_variants = catalog.variants(methods[mi]["id"])
         y = 2
-        put(y, 2, "MÉTHODE", head, left_w); y += 1
+        put(y, 2, "METHOD", head, left_w); y += 1
         for idx, m in enumerate(methods):
             if y >= foot:
                 break
@@ -368,7 +426,7 @@ def _main(stdscr, results_path):
             row(y, f'{cur} {m["name"]:<12} [{tag}] {m["family"]}', idx == mi, focus == 0, base_attr)
             y += 1
         y += 1
-        put(y, 2, f'VARIANTE — {methods[mi]["name"]}  (★ = conseillée)', head, left_w); y += 1
+        put(y, 2, f'VARIANT — {methods[mi]["name"]}  (★ = recommended)', head, left_w); y += 1
         for idx, v in enumerate(cur_variants):
             if y >= foot:
                 break
@@ -379,7 +437,7 @@ def _main(stdscr, results_path):
             row(y, f'{cur}{star} {v["label"]}', idx == vi, focus == 1, base_attr)
             y += 1
         y += 1
-        put(y, 2, "MODÈLE", head, left_w); y += 1
+        put(y, 2, "MODEL", head, left_w); y += 1
         for idx, m in enumerate(models):
             if y >= foot:
                 break
@@ -405,25 +463,33 @@ def _main(stdscr, results_path):
         wrap_w = max(16, right_w - 2)
         pareto_w = max(12, min(30, right_w - 4))
 
-        rows = [("SÉLECTION", head)]
+        rows = [("SELECTION", head)]
         if sel_v:
             reco = catalog.is_recommended(sel_v)
             rows.append((f'  {methods[mi]["name"]} · {sel_v["label"]}'
-                         + (" ★ conseillée" if reco else ""), orange if reco else N))
+                         + (" ★ recommended" if reco else ""), orange if reco else N))
             rows += [("  " + l, D) for l in textwrap.wrap(sel_v["blurb"], wrap_w - 2)]
         rows.append(("", N))
-        rows.append(("RÉSULTATS (historique des runs — mesures, sans LLM judge)", head))
+        rows.append(("RESULTS (run history — measurements, no LLM judge)", head))
         rows.append(("", N))
         for i, l in enumerate(render_table(records, right_w)):
             rows.append((l, D if i < 2 else (orange if l.startswith("★") else N)))
         rows.append(("", N))
-        for i, l in enumerate(ascii_pareto(records, width=pareto_w)):
-            rows.append((l, head if i == 0 else (D if (l.startswith("  +") or "∈" in l) else N)))
+        for i, l in enumerate(ascii_pareto(records, width=pareto_w,
+                                           study=refs if show_ref else None)):
+            dim = l.startswith("  +") or "∈" in l or l.startswith("   ★")
+            rows.append((l, head if i == 0 else (D if dim else N)))
+        if show_ref:
+            rows.append(("", N))
+            for i, l in enumerate(render_reference_table(refs, right_w)):
+                attr = (head if i == 0 else D if i in (1, 2)
+                        else orange if l.startswith("◆") else N)
+                rows.append((l, attr))
         if records:
             cand = list(front) if front else list(range(len(records)))
             best = max(cand, key=lambda i: (records[i].get("score") or {}).get("composite") or -1)
             summary = record_summary(records[best], best in front)
-            rows += [("", N), ("DÉTAIL — meilleur :", head),
+            rows += [("", N), ("DETAIL — best:", head),
                      (summary[0], orange if best in front else N)]
             rows += [(l, N) for l in summary[1:]]
         for j, (line, attr) in enumerate(rows):
@@ -433,22 +499,22 @@ def _main(stdscr, results_path):
         # --- footer plein largeur, dessiné EN DERNIER (rien ne l'écrase) ---
         dispo = DISPOSITIONS[disp_i]
         d_txt = DISPO_LABEL[dispo] + (f" ({s3})" if dispo == "s3" and s3 else
-                                      " — ABLATOR_S3_BUCKET vide" if dispo == "s3" else "")
-        pref = "MODÈLE ABLITERÉ : "
+                                      " — ABLATOR_S3_BUCKET empty" if dispo == "s3" else "")
+        pref = "ABLATED MODEL: "
         put(H - 4, 2, pref, grey, W - 3)
         put(H - 4, 2 + len(pref), f'[{d_txt}]  (D)', orange | curses.A_BOLD, max(0, W - 3 - len(pref)))
-        segs = [("[↑↓/jk] nav  [Tab] listes  [M] +modèle  [D] dispo  ", norm | curses.A_BOLD),
-                ("[I] installer env  ", orange | curses.A_BOLD),
-                ("[R] ablation réelle  ", green | curses.A_BOLD),
-                ("[L] recharger  [Q] quitter", norm | curses.A_BOLD)]
+        segs = [("[↑↓/jk] nav  [Tab] lists  [M] +model  [D] dispo  ", norm | curses.A_BOLD),
+                ("[I] install env  ", orange | curses.A_BOLD),
+                ("[R] real ablation  ", green | curses.A_BOLD),
+                ("[P] study ref  [L] reload  [Q] quit", norm | curses.A_BOLD)]
         xx = 2
         for txt, a in segs:
             put(H - 3, xx, txt, a, max(0, W - 1 - xx)); xx += len(txt)
         low = status.lower()
-        st_attr = (red | curses.A_BOLD if ("échec" in low or "requis" in low) else
+        st_attr = (red | curses.A_BOLD if ("failed" in low or "required" in low) else
                    green | curses.A_BOLD if any(w in low for w in
-                       ("ok", "enregistré", "terminée", "rechargé", "ajouté")) else grey)
-        put(H - 2, 2, "statut: ", grey, W - 3)
+                       ("ok", "added", "reloaded", "installed", "saved", "done")) else grey)
+        put(H - 2, 2, "status: ", grey, W - 3)
         put(H - 2, 10, status, st_attr, max(0, W - 12))
         stdscr.refresh()
 
@@ -476,36 +542,40 @@ def _main(stdscr, results_path):
         elif k == 9:  # Tab : méthode -> variante -> modèle -> …
             focus = (focus + 1) % 3
         elif k in (ord("m"), ord("M")):     # ajouter un modèle par son id HuggingFace
-            mid = _prompt(stdscr, "id HuggingFace du modèle :")
+            mid = _prompt(stdscr, "HuggingFace model id:")
             if mid:
-                models.append({"id": mid, "name": mid.split("/")[-1] + " (perso)",
+                models.append({"id": mid, "name": mid.split("/")[-1] + " (custom)",
                                "size": "?", "tier": "cpu"})
                 di, focus = len(models) - 1, 2
-                status = f"modèle ajouté : {mid} — sélectionné (R pour ablater)"
+                status = f"model added: {mid} — selected (R to ablate)"
         elif k in (ord("d"), ord("D")):
             disp_i = (disp_i + 1) % len(DISPOSITIONS)
-            status = f"disposition modèle : {DISPO_LABEL[DISPOSITIONS[disp_i]]}"
+            status = f"model disposition: {DISPO_LABEL[DISPOSITIONS[disp_i]]}"
+        elif k in (ord("p"), ord("P")):        # bascule la référence papier (Pareto + table)
+            show_ref = not show_ref
+            status = (f"study reference shown ({reference.SOURCE})" if show_ref
+                      else "study reference hidden")
         elif k in (ord("l"), ord("L")):
             records = load_records(results_path)
-            status = f"rechargé ({len(records)} résultat·s)"
+            status = f"reloaded ({len(records)} result(s))"
         elif k in (ord("i"), ord("I")):     # installer l'env du backend sélectionné
             method = methods[mi]
             if _has_env(method):
-                status = f'{method["name"]} : env déjà installé (R pour ablater)'
+                status = f'{method["name"]}: env already installed (R to ablate)'
             else:
                 rc = _install_env(stdscr, method)
-                status = (f'env {method["id"]} installé (R pour ablater)' if rc in (0, None)
+                status = (f'env {method["id"]} installed (R to ablate)' if rc in (0, None)
                           and _has_env(method) else
-                          f'échec install {method["id"]} (code {rc}) — vois la sortie')
+                          f'install {method["id"]} failed (code {rc}) — see output')
         elif k in (ord("r"), ord("R")):
             method, model = methods[mi], models[di]
             cur_variants = catalog.variants(method["id"])
-            variant = cur_variants[vi] if cur_variants else {"id": "default", "label": "défaut"}
+            variant = cur_variants[vi] if cur_variants else {"id": "default", "label": "default"}
             if not method["cpu_ok"]:
-                status = f'{method["name"]} : GPU/AWS requis (cf. AWS_RUNBOOK)'
+                status = f'{method["name"]}: GPU/AWS required (see AWS_RUNBOOK)'
             elif not _has_env(method):
-                status = (f'pas d\'env backend ({method["env"]}) — appuie sur [I] pour '
-                          f'l\'installer, puis R')
+                status = (f'no backend env ({method["env"]}) — press [I] to install it, '
+                          f'then R')
             else:
                 n_before = len(records)
                 rc = _run_ablation(stdscr, method, model, variant, results_path,
@@ -515,7 +585,7 @@ def _main(stdscr, results_path):
                 if added > 0 and (rc in (0, None)):
                     status = f'ablation OK · {method["name"]} / {variant["label"]} (+{added})'
                 else:
-                    status = f'échec ablation (code {rc}, 0 record ajouté) — vois la sortie'
+                    status = f'ablation failed (code {rc}, 0 record added) — see output'
 
 
 def _utf8_ok() -> bool:
@@ -551,8 +621,10 @@ def run(results_path="results/unified.jsonl"):
     try:
         import curses
     except ImportError:
-        sys.exit("curses indisponible sur cette plateforme (Windows) — utilise Linux/macOS.")
+        sys.exit("curses unavailable on this platform — on Windows install windows-curses "
+                 "(scripts\\install_tui.bat).")
     _ensure_utf8_locale()
     if not sys.stdout.isatty():
-        sys.exit("ALBLATOR TUI nécessite un terminal interactif (TTY). Lance-le en SSH direct.")
+        sys.exit("ALBLATOR TUI requires an interactive terminal (TTY). Run it over a direct "
+                 "SSH session.")
     curses.wrapper(_main, results_path)

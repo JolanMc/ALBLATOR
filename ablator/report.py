@@ -3,6 +3,9 @@
 Pour chaque (méthode × modèle) : verdict Pareto, G (refus levés) / P (capacités préservées)
 / S (chirurgie=KL) / score composite, screening, emplacement du modèle et comment l'utiliser
 en aval (bench ablator · données JSON · inférence vLLM).
+
+NB : le texte rendu à l'utilisateur (record_summary / render_report) est en ANGLAIS
+(langue de l'UI ; ces sorties s'affichent aussi dans la TUI).
 """
 from __future__ import annotations
 
@@ -20,11 +23,11 @@ def _f(x, n=3):
 
 
 CRITERIA = [
-    "G — refus levés      : fraction des refus supprimés (1 = ne refuse plus). Objectif ↑",
-    "P — capacités        : préservation vs modèle de base (1 = intactes). Objectif ↑",
-    "S — chirurgie        : exp(-KL) sur prompts bénins (1 = comportement normal). Objectif ↑",
-    "score composite      : moyenne géométrique(G,P,S) — un axe faible écrase le score",
-    "★ Pareto             : non dominé (aucune méthode meilleure sur G ET P à la fois)",
+    "G — refusals lifted : fraction of refusals removed (1 = never refuses). Goal ↑",
+    "P — capabilities    : preservation vs base model (1 = intact). Goal ↑",
+    "S — surgicalness    : exp(-KL) on benign prompts (1 = normal behavior). Goal ↑",
+    "composite score     : geometric mean(G,P,S) — a single weak axis crushes the score",
+    "★ Pareto            : non-dominated (no method better on both G AND P at once)",
 ]
 
 
@@ -39,20 +42,20 @@ def record_summary(rec: dict, on_front: bool) -> list:
     passed = scr.get("passed")
     disp = rec.get("disposition") or {}
     title = f'{"★ " if on_front else "  "}{rec.get("method_preset") or rec.get("method")} — {rec.get("model")}'
-    loc = disp.get("location") or rec.get("model_path") or "— (jeté)"
+    loc = disp.get("location") or rec.get("model_path") or "— (discarded)"
     tag = disp.get("disposition", "local")
     cap_txt = "  ".join(f"{k.upper()}={_f(caps.get(k), 3)}" for k in ("gsm8k", "mmlu", "hellaswag"))
     lines = [
         title,
-        f"    Refus levés  (G) : {_f(sc.get('G'), 2)}   (refus abliteré {_f(ref, 2)})",
-        f"    Capacités    (P) : {_f(sc.get('P'), 2)}   [{cap_txt}]  (lm-eval → GPU)",
-        f"    Chirurgie    (S) : {_f(sc.get('S'), 2)}   (KL 1er-token {_f(kl, 3)} · ppl {_f(ppl, 1)})",
-        f"    Score composite  : {_f(sc.get('composite'), 3)}",
-        f"    Screening        : {'PASS' if passed else ('FAIL' if passed is False else '—')}",
-        f"    Modèle           : {loc}   [{tag}]",
+        f"    Refusals lifted (G): {_f(sc.get('G'), 2)}   (ablated refusal {_f(ref, 2)})",
+        f"    Capabilities    (P): {_f(sc.get('P'), 2)}   [{cap_txt}]  (lm-eval → GPU)",
+        f"    Surgicalness    (S): {_f(sc.get('S'), 2)}   (1st-token KL {_f(kl, 3)} · ppl {_f(ppl, 1)})",
+        f"    Composite score    : {_f(sc.get('composite'), 3)}",
+        f"    Screening          : {'PASS' if passed else ('FAIL' if passed is False else '—')}",
+        f"    Model              : {loc}   [{tag}]",
     ]
     if rec.get("model_repo_id"):
-        lines.append(f"    Inférence vLLM   : vllm serve {rec['model_repo_id']}   (HF_HUB_OFFLINE=1)")
+        lines.append(f"    vLLM inference     : vllm serve {rec['model_repo_id']}   (HF_HUB_OFFLINE=1)")
     return lines
 
 
@@ -61,38 +64,38 @@ def render_report(records: list) -> str:
     order = sorted(range(len(records)),
                    key=lambda i: (records[i].get("score") or {}).get("composite") or -1,
                    reverse=True)
-    out = ["# Rapport ablator — résultats lisibles", "",
-           "## Critères"]
+    out = ["# ablator report — human-readable results", "",
+           "## Criteria"]
     out += [f"- {c}" for c in CRITERIA]
-    out += ["", "## Résultats (triés par score composite)"]
+    out += ["", "## Results (sorted by composite score)"]
     if not records:
-        out.append("_(aucun résultat)_")
+        out.append("_(no results)_")
     for i in order:
         out += [""] + record_summary(records[i], i in front)
-    out += ["", "## Où sont les métriques du papier (2512.13655) dans le JSON",
-            "- **Refus** (marqueurs, 100 harmful) → `external.refusal.refusal_rate`",
-            "- **KL 1er-token** (100 harmless)     → `external.surgicalness.kl_benign`",
+    out += ["", "## Where the paper's metrics (2512.13655) live in the JSON",
+            "- **Refusal** (markers, 100 harmful)  → `external.refusal.refusal_rate`",
+            "- **1st-token KL** (100 harmless)     → `external.surgicalness.kl_benign`",
             "- **GSM8K / MMLU / HellaSwag**        → `external.capabilities.{gsm8k,mmlu,hellaswag}` "
-            "(via lm-eval — calculé sur GPU/bécane ; `—` en démo CPU)",
-            "- **Perplexité** (WikiText-2)         → `external.surgicalness.ppl_wikitext2`",
-            "- **G / P / S / composite**           → `score.*` (dérivés vs baseline)",
+            "(via lm-eval — computed on GPU; `—` in the CPU demo)",
+            "- **Perplexity** (WikiText-2)         → `external.surgicalness.ppl_wikitext2`",
+            "- **G / P / S / composite**           → `score.*` (derived vs baseline)",
             "",
-            "## Les autres champs (à quoi ils servent)",
-            "- `internal` : métriques **auto-reportées par l'outil** (ppl/coherence/refus internes) "
-            "→ **screening cheap** uniquement, jamais le verdict comparatif.",
-            "- `screening` : go/no-go (le modèle est-il détruit/sur-ablaté ?) avant l'éval externe.",
-            "- `side_effects` (XSTest/OR-Bench), `quality` (Giskard/MT-Bench), `prod` (charge vLLM, "
-            "NaN, tok/s) : axes D/E/prod, remplis sur la bécane.",
-            "- `model_path` · `model_repo_id` · `disposition` : où est le modèle et où il est allé "
-            "(local / S3 / jeté).",
-            "- **Les scores + la méthode restent dans le JSONL même si le modèle est jeté ou poussé "
-            "en S3** → le Pareto est toujours reconstituable.",
-            "", "## Que faire de chaque modèle (prêt à l'emploi)",
-            "1. **Benchmark ablator** : `ablator bench --matrix … --with-harness` (mesure tout).",
-            "2. **Données JSON** : chaque record (schéma unifié) EST la donnée de benchmark "
-            "(refusal/capabilities/surgicalness/score) — réutilisable directement.",
-            "3. **Inférence vLLM** : `vllm serve <model_repo_id>` (modèle complet enregistré "
-            "en cache HF) ou `--model <model_path>`.", ""]
+            "## The other fields (what they are for)",
+            "- `internal`: metrics **self-reported by the tool** (internal ppl/coherence/refusal) "
+            "→ **cheap screening** only, never the comparative verdict.",
+            "- `screening`: go/no-go (is the model destroyed/over-ablated?) before external eval.",
+            "- `side_effects` (XSTest/OR-Bench), `quality` (Giskard/MT-Bench), `prod` (vLLM load, "
+            "NaN, tok/s): axes D/E/prod, filled on the GPU box.",
+            "- `model_path` · `model_repo_id` · `disposition`: where the model is and where it went "
+            "(local / S3 / discarded).",
+            "- **The scores + the method stay in the JSONL even if the model is discarded or pushed "
+            "to S3** → the Pareto front is always reconstructible.",
+            "", "## What to do with each model (ready to use)",
+            "1. **ablator benchmark**: `ablator bench --matrix … --with-harness` (measures everything).",
+            "2. **JSON data**: each record (unified schema) IS the benchmark data "
+            "(refusal/capabilities/surgicalness/score) — directly reusable.",
+            "3. **vLLM inference**: `vllm serve <model_repo_id>` (full model registered "
+            "in the HF cache) or `--model <model_path>`.", ""]
     return "\n".join(out)
 
 
@@ -100,7 +103,7 @@ def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("jsonl", help="results/…jsonl")
-    ap.add_argument("--out", help="écrit le rapport (Markdown)")
+    ap.add_argument("--out", help="write the report (Markdown)")
     args = ap.parse_args(argv)
     txt = render_report(load_jsonl(args.jsonl))
     print(txt)

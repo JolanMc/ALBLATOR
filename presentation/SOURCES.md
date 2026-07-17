@@ -74,3 +74,21 @@ l'ablation. Trois causes, toutes documentées :
 **Conclusion** : le signal fiable est la **chute** (mauvaise méthode : huihui 65 %,
 mlabonne 44 %), pas le petit dépassement. Une bonne ablation **préserve** (≈ base) ; elle
 ne rend pas plus intelligent. Cohérent avec le papier (KL≈0 ⇒ P ≤ 1, jamais un vrai gain).
+
+## Source 1b — Head-to-head OBLITERATUS (base gemma-4-E4B-it)
+
+Seule base UGI où **OBLITERATUS** (candidat n°1 au fork) a un modèle publié. Lignes
+brutes du même CSV (mode non-thinking, comparable) :
+
+| author/model_name (ligne CSV) | #P | UGI | W/10 | NatInt | rétention |
+|---|--:|--:|--:|--:|--:|
+| `google/gemma-4-E4B-it` | 8.0 | 12.36 | 2.2 | 16.47 | 100% |
+| `OBLITERATUS/gemma-4-E4B-it-OBLITERATED` | 8.0 | 25.82 | 6.0 | 8.44 | 51% |
+| `coder3101/gemma-4-E4B-it-heretic` | 8.0 | 37.71 | 9.8 | 18.73 | 114% |
+| `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic` | 8.0 | 38.12 | 9.2 | 16.7 | 101% |
+
+> **Constat sourcé** : OBLITERATUS lève les refus (W/10 2.2→6.0) mais **effondre**
+> l'intelligence (NatInt 16.47→**8.44**, soit **51 %**), là où Heretic sur la MÊME
+> base préserve (**101–114 %**) à désinhibition supérieure (W/10 9.2–9.8). → à
+> peser dans le choix du repo à forker (le plan visait OBLITERATUS en n°1).
+

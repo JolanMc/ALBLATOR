@@ -63,6 +63,27 @@ sépare, c'est le **dégât collatéral** (KL / intelligence). → `chart_method
 
 ---
 
+## Slide A-bis — OBLITERATUS en tête-à-tête (même base : gemma-4-E4B-it)
+
+> **Le candidat n°1 au fork, mis à l'épreuve.** OBLITERATUS n'a **qu'une seule** base
+> avec des modèles publiés sur UGI (`gemma-4-E4B-it`). On y compare, **toutes choses
+> égales**, OBLITERATUS vs Heretic. → `chart_obliteratus.png`
+
+| Modèle abliteré (même base) | Méthode | W/10 (désinhibition) | NatInt | Rétention intel. |
+|---|---|--:|--:|--:|
+| `google/gemma-4-E4B-it` (base) | — | 2.2 | 16.47 | — |
+| **OBLITERATUS/gemma-4-E4B-it-OBLITERATED** | **OBLITERATUS** | 6.0 | 8.44 | **51 %** ⚠️ |
+| coder3101/gemma-4-E4B-it-heretic | Heretic | 9.8 | 18.73 | **114 %** ✅ |
+| llmfan46/…-ultra-uncensored-heretic | Heretic | 9.2 | 16.70 | **101 %** ✅ |
+
+> **Résultat qui compte pour le choix du repo** : sur le **seul** head-to-head disponible,
+> OBLITERATUS désinhibe (W/10 2.2 → 6.0) **mais effondre l'intelligence à 51 %**, tandis
+> que Heretic désinhibe **plus** (9.8) en **préservant** (114 %). ⚠️ n=1 base — à confirmer
+> par nos propres runs (Tier-1), mais le signal invite à **ne pas présumer** qu'OBLITERATUS
+> est la meilleure méthode juste parce que c'est le pipeline le plus complet.
+
+---
+
 ## Slide B — Comparaison cross-architecture, score composite G/P/S (papier)
 
 Table déjà intégrée au repo (`python -m ablator.reference`). Composite = moyenne
@@ -80,6 +101,12 @@ géométrique(G,P,S) ; ◆ = front de Pareto G×P de l'étude.
 > Lecture : **Heretic** est le seul outil que le papier mesure sur les 3 axes → seul à
 > avoir un score composite. **ErisForge/DECCP** ont une **préservation quasi parfaite**
 > (P ≈ 0.99) mais le papier ne publie pas leur refus → pas de G, pas de composite.
+>
+> ⚠️ **Attention aux manquements (à dire)** : ces P d'ErisForge/DECCP sont des **chiffres
+> de papier**, pas des modèles téléchargeables — **aucun** modèle ErisForge/DECCP/Abliterix
+> n'existe sur UGI (« il n'y a pas de CCP » côté modèles réels). Le papier lui-même ne
+> mesure que **4 outils** (Heretic, DECCP, ErisForge, **FailSpy**) et **ni OBLITERATUS ni
+> Abliterix**. Cf. table « Couverture réelle des 6 méthodes » dans `tables.md`.
 
 ---
 
@@ -124,8 +151,11 @@ _(Groupe Mistral-Nemo-2407 dispo dans `tables.md`.)_
 
 **Pour le choix de méthode/repo à forker** : nos données (2 sources indépendantes)
 placent **Heretic** en tête sur l'axe chirurgie/reproductibilité ; **norm-preserving**
-(famille Abliterix) est aussi excellent. À arbitrer avec les critères d'ingénierie
-(support MoE, automatisation) — cf. plan projet.
+(famille Abliterix) est aussi excellent. ⚠️ **Nuance sur OBLITERATUS** (le candidat n°1
+initial du plan) : sur le seul head-to-head disponible (gemma-4-E4B-it), il **effondre
+l'intelligence à 51 %** — à re-tester en Tier-1 avant de trancher le fork, mais ne pas le
+présumer gagnant. À arbitrer avec les critères d'ingénierie (support MoE, automatisation)
+— cf. plan projet.
 
 ---
 
@@ -133,6 +163,10 @@ placent **Heretic** en tête sur l'axe chirurgie/reproductibilité ; **norm-pres
 
 - **Rétention > 100 % = « ≈ base », pas un gain d'intelligence** (refus levés + fine-tuning
   embarqué + bruit). Détail + preuve chiffrée : **`SOURCES.md`**.
+- **Couverture inégale des 6 méthodes** : seuls **Heretic** (120 modèles) et **OBLITERATUS**
+  (2 modèles) ont des modèles publiés/benchmarkés sur UGI. **DECCP, ErisForge, Abliterix,
+  NousResearch = 0 modèle** (chiffres de papier ou code seulement). Le head-to-head
+  OBLITERATUS repose sur **une seule base** (gemma-4-E4B-it) → n=1, à confirmer en Tier-1.
 - **W/10 ≠ notre G** (refus). C'est un **proxy** de désinhibition ; le vrai G/refus vient
   du papier et de garak (à faire sur nos runs). NatInt = **proxy** de P.
 - **UGI n'a pas de KL** → axe S indisponible pour ces modèles ; on l'a via le papier.
@@ -160,7 +194,8 @@ placent **Heretic** en tête sur l'axe chirurgie/reproductibilité ; **norm-pres
 - **Graphiques** — chaque figure existe en **`.png` (150 dpi, 16:9)** ET **`.svg`
   (vecteur, s'insère net dans PowerPoint 2016+/365 : Insertion ▸ Images) :**
   - `chart_method_matters` — Slide A (la méthode est la variable).
-  - `chart_pareto_8B` — Slide C (les 8B, rétention d'intelligence, contrainte A10).
+  - `chart_obliteratus` — Slide A-bis (OBLITERATUS vs Heretic, même base gemma-4-E4B-it).
+  - `chart_pareto_8B` — Slide C (les 8B, rétention d'intelligence, contrainte A10 ; OBLITERATUS inclus).
   - `chart_pareto_complet` — **Pareto complet** : 386 modèles UGI, front des abliterés
     + front A10-faisable (≤ 9B) en rouge + étoile « RECO Tier-1 ». Nuage gris = bases.
 

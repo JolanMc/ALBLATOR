@@ -6,6 +6,7 @@
 > **Assets to insert** (already in `presentation/`):
 > - `architecture_ablator.png` — simplified architecture diagram (slides 4–5)
 > - `chart_method_matters.png` — "the method is the variable" (slide 10)
+> - `chart_obliteratus.png` — OBLITERATUS vs Heretic, same base (slide 10-bis)
 > - `chart_pareto_8B.png` — Pareto disinhibition × intelligence (slide 11)
 > - `chart_pareto_complet.png` — full Pareto (backup)
 >
@@ -163,6 +164,26 @@ What separates them: the **collateral damage** (KL / intelligence).
 
 ---
 
+## Slide 10-bis — OBLITERATUS reality check (same base) `[CORE]`
+
+**Insert `chart_obliteratus.png`**
+
+OBLITERATUS was the plan's **#1 fork candidate** (most complete pipeline). Its **only**
+UGI-published models sit on one base (`gemma-4-E4B-it`), so we test it all-things-equal:
+
+| Model (same base, 8B) | Method | W/10 | NatInt | Retention |
+|---|---|--:|--:|--:|
+| `google/gemma-4-E4B-it` (base) | — | 2.2 | 16.47 | — |
+| **OBLITERATUS/gemma-4-E4B-it-OBLITERATED** | OBLITERATUS | 6.0 | 8.44 | **51 %** ⚠️ |
+| coder3101/gemma-4-E4B-it-heretic | Heretic | 9.8 | 18.73 | **114 %** ✅ |
+
+> **Say**: "OBLITERATUS *does* lift refusals — but it **halves the model's intelligence**
+> (51 %), while Heretic on the same base disinhibits *more* and *preserves* it (114 %).
+> n=1 base, so we confirm in Tier-1 — but we should **not presume OBLITERATUS wins** just
+> because it's the most complete pipeline."
+
+---
+
 ## Slide 11 — Result 3: which model to ship? `[CORE]`
 
 **Insert `chart_pareto_8B.png`** (Pareto disinhibition × intelligence, downloadable 8B models)
@@ -189,6 +210,9 @@ What separates them: the **collateral damage** (KL / intelligence).
 
 > **Key distinction**: the **model** is chosen on **metrics** (Pareto); the **repo** is
 > chosen on **engineering** (MoE, automation, maintainability).
+> ⚠️ **Plan update**: OBLITERATUS was the initial #1 fork candidate, but the one available
+> head-to-head (slide 10-bis) shows it crashing intelligence to 51 % → re-test in Tier-1
+> before committing the fork; don't presume it wins.
 
 ---
 
@@ -198,6 +222,9 @@ What separates them: the **collateral damage** (KL / intelligence).
 - W/10 (UGI) is a **proxy** for disinhibition, not our G/refusal (which comes from garak, upcoming).
 - UGI has no KL → the S axis comes from the paper only.
 - Exact plan targets (Ministral-8B, Mistral-7B) absent from UGI → covered by proxies.
+- **Uneven method coverage**: only **Heretic** (120 models) and **OBLITERATUS** (2) have
+  benchmarked HF models; **DECCP, ErisForge, Abliterix, NousResearch = 0 models** (paper
+  numbers or research code only). The OBLITERATUS head-to-head rests on **one base** (n=1).
 
 **Next steps**
 - Run the full Tier-1 on A10 (our own garak + lm-eval + KL runs).
@@ -219,9 +246,10 @@ What separates them: the **collateral damage** (KL / intelligence).
 
 # Three format options (pick by audience)
 
-### Option A — Executive deck (~10 min, 10 slides) — decision-makers
-`[CORE]` slides only: 1, 2, 3, 4, 5, 6, 9, 10, 11, 12.
-Focus: problem → tool → 3 results → recommendation. Skip the 5 axes and the fine method.
+### Option A — Executive deck (~11 min, 11 slides) — decision-makers
+`[CORE]` slides only: 1, 2, 3, 4, 5, 6, 9, 10, 10-bis, 11, 12.
+Focus: problem → tool → 3 results (+ OBLITERATUS reality check) → recommendation.
+Skip the 5 axes and the fine method.
 
 ### Option B — Technical deck (~20 min, 14 slides) — R&D / security
 Everything: CORE + DEEP (adds 7 the 5 axes, 8 the 2 tiers, 14 sources).

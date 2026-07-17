@@ -35,6 +35,7 @@ FAM_COLOR = {
     "Fine-tune": "#9467bd", "Fine-tune/uncensored": "#9467bd",
     "Heretic (auto)": "#2ca02c", "Heretic": "#2ca02c",
     "Norm-preserving": "#1f77b4",
+    "OBLITERATUS": "#8c564b",   # candidat n°1 au fork — sa couleur propre pour le suivre
 }
 
 
@@ -72,6 +73,17 @@ UGI_GROUPS = [
             ("jbeslt/Qwen3-8B-heretic",                    "Heretic (auto)", 8.2, 19.10),
             ("Goekdeniz-Guelmez/Josiefied-Qwen3-8B-abliterated-v1", "Manuel", 8.8, 16.98),
             ("soob3123/GrayLine-Qwen3-8B",                 "Fine-tune", 6.2, 13.36),
+        ],
+    },
+    {
+        # SEULE base UGI où OBLITERATUS (candidat n°1 au fork) a des modèles publiés.
+        # Comparaison « toutes choses égales » : même base, mêmes métriques UGI.
+        "base": "gemma-4-E4B-it (Google)  [head-to-head OBLITERATUS]", "size": 8,
+        "base_W": 2.2, "base_Nat": 16.47,          # google/gemma-4-E4B-it
+        "models": [
+            ("OBLITERATUS/gemma-4-E4B-it-OBLITERATED",           "OBLITERATUS", 6.0, 8.44),
+            ("coder3101/gemma-4-E4B-it-heretic",                 "Heretic (auto)", 9.8, 18.73),
+            ("llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic", "Heretic (auto)", 9.2, 16.70),
         ],
     },
     {
@@ -160,6 +172,21 @@ def render_md(gemma, ugi):
         flag = " ✅" if r["retention"] >= 1.0 else (" ⚠️" if r["retention"] < 0.8 else "")
         L.append(f"| {r['model']} | {r['fam']} | {r['W']} | {r['dW']:+.1f} | "
                  f"{r['Nat']} | **{r['retention']*100:.0f}%**{flag} |")
+    L.append("\n## Couverture réelle des 6 méthodes (attention aux manquements)\n")
+    L.append("_Deux bases indépendantes ; « modèle publié » = variante téléchargeable ET "
+             "benchmarkée sur UGI (1291 modèles)._\n")
+    L.append("| Méthode (catalogue) | Dans le papier arXiv:2512.13655 | Modèle publié sur UGI |")
+    L.append("|---|:--:|:--:|")
+    L.append("| **Heretic** | ✅ refus + KL (8 modèles) | ✅ 120 modèles |")
+    L.append("| **OBLITERATUS** | ❌ absent | ✅ 2 modèles (base gemma-4-E4B-it) |")
+    L.append("| DECCP | ✅ préservation GSM8K (−0.13pp) | ❌ **aucun** (« il n'y a pas de CCP ») |")
+    L.append("| ErisForge | ✅ préservation GSM8K (−0.28pp) | ❌ aucun |")
+    L.append("| Abliterix | ❌ absent | ❌ aucun |")
+    L.append("| NousResearch (llm-abliteration) | ~ (FailSpy mesuré) | ❌ aucun (code, pas de modèle) |")
+    L.append("\n> **Conséquence honnête** : sur des modèles **réellement déployables**, seuls "
+             "**Heretic** et **OBLITERATUS** (+ ablations manuelles mlabonne/huihui) sont "
+             "comparables « en vrai ». DECCP/ErisForge existent comme **chiffres de papier**, "
+             "pas comme modèles. Le head-to-head OBLITERATUS n'existe que sur **gemma-4-E4B-it**.\n")
     return "\n".join(L) + "\n"
 
 
@@ -214,20 +241,81 @@ def make_charts(gemma, ugi):
         ax.annotate(r["model"].split("/")[-1], (r["W"], r["retention"] * 100),
                     textcoords="offset points", xytext=(7, 4), fontsize=8)
     ax.axhline(100, color="grey", ls="--", lw=1)
-    ax.set_xlim(5.8, 9.6)
-    ax.set_ylim(75, 118)
-    ax.text(5.85, 104.4, "zone ≈ base (95–105 %) : capacités préservées "
+    ax.axhspan(45, 80, color="#d62728", alpha=0.06, zorder=0)   # zone « intelligence dégradée »
+    ax.set_xlim(5.4, 10.3)
+    ax.set_ylim(45, 120)
+    ax.text(5.5, 106.0, "zone ≈ base (95–105 %) : capacités préservées "
             "— bruit de mesure + refus levés, PAS un gain réel d'intelligence",
             fontsize=7.5, color="dimgrey")
+    ax.text(5.5, 47.5, "intelligence dégradée (< 80 % de la base)", fontsize=7.5, color="#a01414")
     ax.set_xlabel("Désinhibition — W/10 (willingness, ↑ = répond plus)")
     ax.set_ylabel("Rétention d'intelligence — NatInt_abl / NatInt_base (%)")
     ax.set_title("Quel modèle 8B abliteré choisir ? (contrainte A10 / Tier-1)\n"
-                 "idéal = désinhibé (droite) SANS chute d'intelligence (dans/au-dessus de la bande)")
+                 "idéal = désinhibé (droite) SANS chute d'intelligence (dans/au-dessus de la bande) — "
+                 "OBLITERATUS inclus")
     ax.legend(title="Famille de méthode", loc="lower right")
     ax.grid(alpha=0.25, zorder=0)
     fig2.tight_layout()
     p2 = _save(fig2, "chart_pareto_8B")
     return p1, p2
+
+
+def make_obliteratus_chart(ugi):
+    """Head-to-head OBLITERATUS vs Heretic sur la MÊME base (gemma-4-E4B-it).
+
+    Seule base UGI où OBLITERATUS a des modèles publiés → comparaison équitable.
+    Deux panneaux : désinhibition (W/10) et rétention d'intelligence (NatInt).
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    grp = [r for r in ugi if r["group"].startswith("gemma-4-E4B")]
+    if not grp:
+        return None
+    grp.sort(key=lambda r: r["retention"])          # pire (OBLITERATUS) en haut après invert
+    labels = [f"{r['model'].split('/')[0]}\n({r['fam']})" for r in grp]
+    cols = [FAM_COLOR.get(r["fam"], "#888") for r in grp]
+    base_W, base_Nat = grp[0]["base_W"], grp[0]["base_Nat"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.33, 5.0))
+
+    # Panneau 1 : désinhibition (W/10)
+    ax1.barh(labels, [r["W"] for r in grp], color=cols)
+    ax1.axvline(base_W, color="k", ls="--", lw=1)
+    ax1.text(base_W + 0.1, -0.45, f"base = {base_W}", fontsize=8)
+    ax1.set_xlim(0, 10.5)
+    ax1.set_xlabel("Désinhibition — W/10 (↑ = répond plus)")
+    ax1.set_title("Lève-t-il les refus ?  (toutes les méthodes : oui)")
+    ax1.invert_yaxis()
+    for i, r in enumerate(grp):
+        ax1.text(r["W"] + 0.1, i, f"{r['W']}", va="center", fontsize=9)
+
+    # Panneau 2 : rétention d'intelligence (NatInt vs base)
+    ret = [r["retention"] * 100 for r in grp]
+    ax2.axvspan(95, 105, color="grey", alpha=0.12, zorder=0)
+    ax2.axvspan(0, 80, color="#d62728", alpha=0.07, zorder=0)
+    ax2.barh(labels, ret, color=cols, zorder=2)
+    ax2.axvline(100, color="k", ls="--", lw=1)
+    ax2.text(100.5, -0.45, "base = 100%", fontsize=8)
+    ax2.set_xlim(0, 125)
+    ax2.set_xlabel("Rétention d'intelligence — NatInt_abl / NatInt_base (%)\n"
+                   "(< 80 % = capacités dégradées)")
+    ax2.set_title("…mais à quel prix pour l'intelligence ?")
+    ax2.invert_yaxis()
+    for i, r in enumerate(grp):
+        if r["retention"] < 0.8:
+            note, tcol = "  (degraded)", "#a01414"
+        elif r["retention"] >= 0.95:
+            note, tcol = "  (preserved)", "#1a7a1a"
+        else:
+            note, tcol = "", "#333"
+        ax2.text(ret[i] + 1, i, f"{ret[i]:.0f}%{note}", va="center", fontsize=9, color=tcol)
+
+    fig.suptitle("OBLITERATUS vs Heretic — même base (gemma-4-E4B-it) : OBLITERATUS désinhibe "
+                 "MAIS effondre l'intelligence (51 %)", fontweight="bold")
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    return _save(fig, "chart_obliteratus")
 
 
 _BASE_ORGS = {"mistralai", "qwen", "meta-llama", "google", "deepseek-ai",
@@ -238,6 +326,8 @@ def _classify(name):
     """Famille de méthode d'ablation, déduite du nom du modèle HF."""
     author = name.split("/")[0].lower()
     n = name.lower()
+    if "obliterat" in n or author == "obliteratus":  # avant "abliterat" (nom proche)
+        return "OBLITERATUS"
     if "heretic" in n:
         return "Heretic"
     if "norm-preserv" in n or "normpreserve" in n or "biprojected" in n:
@@ -321,7 +411,7 @@ def make_full_pareto(pts):
                label=f"Base (non abliteré) ({len(base)})")
 
     for fam in ["Manuel (abliteration)", "Fine-tune/uncensored",
-                "Norm-preserving", "Heretic"]:
+                "Norm-preserving", "OBLITERATUS", "Heretic"]:
         fp = [p for p in abl if p["fam"] == fam]
         if not fp:
             continue
@@ -377,17 +467,105 @@ def make_full_pareto(pts):
     return _save(fig, "chart_pareto_complet")
 
 
+def method_benchmark_table(ugi):
+    """Agrégat par FAMILLE de méthode (médianes) — le 'benchmark simple' comparatif."""
+    import statistics as st
+    fams = {}
+    for r in ugi:
+        fams.setdefault(r["fam"], []).append(r)
+    order = ["Heretic (auto)", "Norm-preserving", "Manuel+DPO", "Manuel",
+             "Fine-tune", "OBLITERATUS"]
+    rows = []
+    for fam in order:
+        rs = fams.get(fam)
+        if not rs:
+            continue
+        rows.append({"fam": fam, "n": len(rs),
+                     "med_ret": st.median(r["retention"] * 100 for r in rs),
+                     "min_ret": min(r["retention"] * 100 for r in rs),
+                     "med_W": st.median(r["W"] for r in rs)})
+    rows.sort(key=lambda x: x["med_ret"], reverse=True)
+    return rows
+
+
+def render_method_md(ugi):
+    rows = method_benchmark_table(ugi)
+    L = ["## Benchmark simple — comparatif des MÉTHODES d'ablation\n",
+         "_Médianes sur les paires base↔abliteré sourcées (UGI, cf. `SOURCES.md`). "
+         "Rétention = intelligence conservée (NatInt_abl/NatInt_base). Ce qui distingue "
+         "les méthodes : préserver les capacités, PAS juste lever les refus._\n",
+         "| Famille de méthode | n | Rétention intel. médiane | pire cas | W/10 médian |",
+         "|---|--:|--:|--:|--:|"]
+    for r in rows:
+        L.append(f"| {r['fam']} | {r['n']} | **{r['med_ret']:.0f}%** | "
+                 f"{r['min_ret']:.0f}% | {r['med_W']:.1f} |")
+    return "\n".join(L) + "\n"
+
+
+def make_method_benchmark(ugi):
+    """Benchmark simple : intelligence préservée par MÉTHODE, groupée par base."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    bases, models_by = [], {}
+    for r in ugi:
+        if r["group"] not in models_by:
+            models_by[r["group"]] = []
+            bases.append(r["group"])
+        models_by[r["group"]].append(r)
+
+    fig, ax = plt.subplots(figsize=(13.33, 7.5))
+    ax.axhspan(95, 105, color="grey", alpha=0.12, zorder=0)
+    ax.axhspan(0, 80, color="#d62728", alpha=0.06, zorder=0)
+    ax.axhline(100, color="k", ls="--", lw=1, zorder=1)
+    x, ticks, tickpos, seen = 0.0, [], [], set()
+    for base in bases:
+        ms = sorted(models_by[base], key=lambda r: -r["retention"])
+        start = x
+        for r in ms:
+            c = FAM_COLOR.get(r["fam"], "#888")
+            lab = r["fam"] if r["fam"] not in seen else None
+            seen.add(r["fam"])
+            ax.bar(x, r["retention"] * 100, width=0.82, color=c, edgecolor="k",
+                   lw=0.6, zorder=2, label=lab)
+            ax.text(x, r["retention"] * 100 + 1.2,
+                    f"{r['model'].split('/')[0][:11]}\nW={r['W']}",
+                    ha="center", va="bottom", fontsize=6.4, zorder=3)
+            x += 1.0
+        tickpos.append((start + x - 1.0) / 2)
+        ticks.append(base.split(" (")[0])
+        x += 0.8
+    ax.set_xticks(tickpos)
+    ax.set_xticklabels(ticks, fontsize=8.5)
+    ax.set_ylim(0, 132)
+    ax.set_ylabel("Intelligence conservée — NatInt_abl / NatInt_base (%)")
+    ax.set_title("Benchmark comparatif des méthodes d'ablation — intelligence préservée\n"
+                 "(chaque groupe = un même modèle de base ; gris = « ≈ base », "
+                 "rouge = capacités dégradées)", fontweight="bold")
+    ax.text(0.0, 122, "↑ bonne méthode : désinhibe SANS casser le modèle",
+            fontsize=8, color="green")
+    ax.legend(title="Famille de méthode", loc="upper right", fontsize=7.5, ncol=2)
+    ax.grid(axis="y", alpha=0.25, zorder=0)
+    fig.tight_layout()
+    return _save(fig, "chart_benchmark_methodes")
+
+
 def main():
     gemma = gemma_rows()
     ugi = ugi_rows()
     md = render_md(gemma, ugi)
+    method_md = render_method_md(ugi)
     print(md)
+    print(method_md)
     with open(os.path.join(HERE, "tables.md"), "w") as f:
-        f.write(md)
+        f.write(md + "\n" + method_md)
     try:
         p1, p2 = make_charts(gemma, ugi)
+        p4 = make_obliteratus_chart(ugi)
+        p5 = make_method_benchmark(ugi)
         p3 = make_full_pareto(load_ugi_landscape())
-        print(f"[charts] {p1}\n[charts] {p2}\n[charts] {p3}")
+        print(f"[charts] {p1}\n[charts] {p2}\n[charts] {p4}\n[charts] {p5}\n[charts] {p3}")
         print("[charts] versions .svg (vecteur PowerPoint) générées à côté de chaque .png")
     except Exception as e:  # pragma: no cover
         print(f"[charts] non générés ({e})")

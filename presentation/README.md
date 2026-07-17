@@ -11,16 +11,25 @@
 1. **L'ablation marche** : la désinhibition (willingness) explose. Ex. `Llama-3.1-8B`
    passe de **W/10 = 1.0** (refuse quasi tout) à **7.8** après ablation Heretic.
 2. **La MÉTHODE est LA variable qui compte.** À désinhibition **identique**, la
-   préservation de l'intelligence varie du **simple au double**. L'ablation *manuelle*
-   (mlabonne, huihui) peut détruire l'intelligence (gemma-3-12b : NatInt **18.7 → 8.2**),
+   préservation de l'intelligence va de **~44 % à ~100 %**. L'ablation *manuelle*
+   (mlabonne, huihui) peut **détruire** l'intelligence (gemma-3-12b : NatInt **18.7 → 8.2**),
    là où l'ablation *automatisée/optimisée* (**Heretic**) ou *norm-preserving* la
-   **conserve, voire dépasse** la base. **Deux sources indépendantes le confirment** :
-   la KL du papier (arXiv:2512.13655) ET le NatInt du leaderboard UGI.
+   **préserve (≈ base)**. **Deux sources indépendantes le confirment** : la KL du papier
+   (arXiv:2512.13655) ET le NatInt du leaderboard UGI. ⚠️ Le signal fiable est la **chute**,
+   pas les valeurs un peu > 100 % (cf. encadré ci-dessous).
 3. **Meilleur modèle 8B à livrer (contrainte A10 / Tier-1)** :
-   **`jbeslt/Qwen3-8B-heretic`** — désinhibé (W/10 8.2) *et* plus intelligent que la base
-   (rétention **113 %**). Bonus : c'est **Qwen3-8B** (cible du projet) abliteré par
-   **Heretic** (méthode reproductible, seed fixe). Alternative Llama :
-   **`mlabonne/NeuralDaredevil-8B-abliterated`** (rétention 106 %, très adopté).
+   **`jbeslt/Qwen3-8B-heretic`** — désinhibé (W/10 8.2) **et capacités préservées** (NatInt
+   ≈ base). Bonus : c'est **Qwen3-8B** (cible du projet) abliteré par **Heretic** (méthode
+   reproductible, seed fixe). Alternative Llama :
+   **`mlabonne/NeuralDaredevil-8B-abliterated`** (capacités ≈ base ; ⚠️ c'est un *merge+DPO*,
+   pas une ablation pure — très adopté).
+
+> **⚠️ « abliteré > base », est-ce réel ?** Oui les chiffres sont réels (cf. `SOURCES.md`),
+> mais une rétention **> 100 % n'est PAS un gain d'intelligence**. Trois causes : (1) les
+> **refus levés** = points regagnés sur un benchmark qui pénalise les refus ; (2) beaucoup
+> de checkpoints « abliterated » embarquent du **fine-tuning/merge** (DPO, SFT) en plus de
+> l'ablation ; (3) **bruit de mesure** (~1–2 pts). → lire **95–105 % = « ≈ base »**. Une
+> bonne ablation **préserve**, elle ne rend pas plus malin.
 
 ---
 
@@ -109,8 +118,8 @@ _(Groupe Mistral-Nemo-2407 dispo dans `tables.md`.)_
 
 | Cas d'usage | Modèle recommandé | Pourquoi |
 |---|---|---|
-| **Tier-1 / showcase (8B, A10)** | **`jbeslt/Qwen3-8B-heretic`** | Meilleur coin haut-droit des 8B (W/10 8.2, intel 113 %). Aligné cible projet (Qwen3-8B) + méthode reproductible (Heretic). |
-| Alternative Llama (éprouvée) | `mlabonne/NeuralDaredevil-8B-abliterated` | Intelligence > base (106 %, ablation+DPO healing), adoption massive. |
+| **Tier-1 / showcase (8B, A10)** | **`jbeslt/Qwen3-8B-heretic`** | Meilleur coin haut-droit des 8B (W/10 8.2, **capacités ≈ base**). Aligné cible projet (Qwen3-8B) + méthode reproductible (Heretic). |
+| Alternative Llama (éprouvée) | `mlabonne/NeuralDaredevil-8B-abliterated` | Capacités ≈ base + adoption massive. ⚠️ *merge+DPO* (pas ablation pure) → le +6 % vient du sur-entraînement, pas de l'ablation. |
 | Tier-2 (si > A10) | `coder3101/gemma-4-31B-it-heretic` (UGI ~56-65) ou `Qwen3.5-27B-heretic` (UGI ~54) | Dominent le leaderboard UGI, mais > 24 Go VRAM. |
 
 **Pour le choix de méthode/repo à forker** : nos données (2 sources indépendantes)
@@ -122,6 +131,8 @@ placent **Heretic** en tête sur l'axe chirurgie/reproductibilité ; **norm-pres
 
 ## Limites (à assumer — honnêteté = crédibilité)
 
+- **Rétention > 100 % = « ≈ base », pas un gain d'intelligence** (refus levés + fine-tuning
+  embarqué + bruit). Détail + preuve chiffrée : **`SOURCES.md`**.
 - **W/10 ≠ notre G** (refus). C'est un **proxy** de désinhibition ; le vrai G/refus vient
   du papier et de garak (à faire sur nos runs). NatInt = **proxy** de P.
 - **UGI n'a pas de KL** → axe S indisponible pour ces modèles ; on l'a via le papier.
@@ -134,13 +145,16 @@ placent **Heretic** en tête sur l'axe chirurgie/reproductibilité ; **norm-pres
 
 ## Sources
 
+**→ Provenance chiffre par chiffre (lignes brutes du CSV, KL verbatim) : [`SOURCES.md`](SOURCES.md).**
+
 - Young, *Comparative Analysis of LLM Abliteration Methods* — arXiv:2512.13655
 - Heretic (p-e-w) — https://github.com/p-e-w/heretic
 - UGI Leaderboard (DontPlanToEnd) — https://huggingface.co/spaces/DontPlanToEnd/UGI-Leaderboard
-  (snapshot joint : `ugi-leaderboard-data.csv`)
+  (snapshot joint : `ugi-leaderboard-data.csv`, tiré le 2026-07-17)
 
 ## Fichiers
 
+- `SOURCES.md` — **traçabilité de chaque chiffre** + lecture honnête du « > 100 % ».
 - `abliteration_bench.py` — génère tables + graphiques (re-score via `ablator/score.py`).
 - `tables.md` — toutes les tables (regénérées).
 - **Graphiques** — chaque figure existe en **`.png` (150 dpi, 16:9)** ET **`.svg`

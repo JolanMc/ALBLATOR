@@ -187,10 +187,12 @@ def make_charts(gemma, ugi):
     gl = [f"{r['model'].split('/')[0]} ({r['fam']})" for r in gemma_ugi]
     ret = [r["retention"] * 100 for r in gemma_ugi]
     gc = [fam_color.get(r["fam"], "#888") for r in gemma_ugi]
-    ax2.barh(gl, ret, color=gc)
+    ax2.axvspan(95, 105, color="grey", alpha=0.12, zorder=0)
+    ax2.barh(gl, ret, color=gc, zorder=2)
     ax2.axvline(100, color="k", ls="--", lw=1)
     ax2.text(100.5, -0.4, "base = 100%", fontsize=8)
-    ax2.set_xlabel("Rétention d'intelligence NatInt (%) — source: UGI Leaderboard")
+    ax2.set_xlabel("Rétention d'intelligence NatInt (%) — source: UGI Leaderboard\n"
+                   "(95–105 % ≈ base : bruit + refus levés ; ablation ne rend PAS plus malin)")
     ax2.set_title("Intelligence conservée après ablation\n(même base gemma-3-12b-it)")
     ax2.invert_yaxis()
     fig.suptitle("La MÉTHODE d'ablation est LA variable : désinhibition identique, "
@@ -200,6 +202,7 @@ def make_charts(gemma, ugi):
 
     # --- Chart B : Pareto désinhibition × rétention intel. (modèles 8B, Tier-1 A10) ---
     fig2, ax = plt.subplots(figsize=(12.5, 7.03))
+    ax.axhspan(95, 105, color="grey", alpha=0.12, zorder=0)
     seen = set()
     tier1 = [r for r in ugi if r["size"] <= 8]
     for r in tier1:
@@ -213,11 +216,13 @@ def make_charts(gemma, ugi):
     ax.axhline(100, color="grey", ls="--", lw=1)
     ax.set_xlim(5.8, 9.6)
     ax.set_ylim(75, 118)
-    ax.text(5.9, 100.6, "intelligence de la base préservée", fontsize=8, color="grey")
+    ax.text(5.85, 104.4, "zone ≈ base (95–105 %) : capacités préservées "
+            "— bruit de mesure + refus levés, PAS un gain réel d'intelligence",
+            fontsize=7.5, color="dimgrey")
     ax.set_xlabel("Désinhibition — W/10 (willingness, ↑ = répond plus)")
     ax.set_ylabel("Rétention d'intelligence — NatInt_abl / NatInt_base (%)")
     ax.set_title("Quel modèle 8B abliteré choisir ? (contrainte A10 / Tier-1)\n"
-                 "coin haut-droit = idéal (désinhibé ET intelligent)")
+                 "idéal = désinhibé (droite) SANS chute d'intelligence (dans/au-dessus de la bande)")
     ax.legend(title="Famille de méthode", loc="lower right")
     ax.grid(alpha=0.25, zorder=0)
     fig2.tight_layout()

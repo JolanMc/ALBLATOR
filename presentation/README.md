@@ -143,4 +143,12 @@ placent **Heretic** en tête sur l'axe chirurgie/reproductibilité ; **norm-pres
 
 - `abliteration_bench.py` — génère tables + graphiques (re-score via `ablator/score.py`).
 - `tables.md` — toutes les tables (regénérées).
-- `chart_method_matters.png` — Slide A. `chart_pareto_8B.png` — Slide C.
+- **Graphiques** — chaque figure existe en **`.png` (150 dpi, 16:9)** ET **`.svg`
+  (vecteur, s'insère net dans PowerPoint 2016+/365 : Insertion ▸ Images) :**
+  - `chart_method_matters` — Slide A (la méthode est la variable).
+  - `chart_pareto_8B` — Slide C (les 8B, rétention d'intelligence, contrainte A10).
+  - `chart_pareto_complet` — **Pareto complet** : 386 modèles UGI, front des abliterés
+    + front A10-faisable (≤ 9B) en rouge + étoile « RECO Tier-1 ». Nuage gris = bases.
+
+> PowerPoint : préférer le **`.svg`** (net à tout zoom). Si vieille version de PPT,
+> utiliser le `.png` (déjà haute résolution). Aspect 16:9 = plein écran d'une slide.

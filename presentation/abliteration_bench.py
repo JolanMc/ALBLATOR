@@ -26,6 +26,25 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ablator import score  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+UGI_CSV = os.path.join(HERE, "ugi-leaderboard-data.csv")
+
+# Palette commune (familles de méthode) — réutilisée par tous les graphiques.
+FAM_COLOR = {
+    "Base": "#7f7f7f",
+    "Manuel (abliteration)": "#d62728", "Manuel": "#d62728", "Manuel+DPO": "#ff7f0e",
+    "Fine-tune": "#9467bd", "Fine-tune/uncensored": "#9467bd",
+    "Heretic (auto)": "#2ca02c", "Heretic": "#2ca02c",
+    "Norm-preserving": "#1f77b4",
+}
+
+
+def _save(fig, name):
+    """Sauve un graphique en PNG (haute résolution) ET SVG (vecteur) pour PowerPoint."""
+    png = os.path.join(HERE, name + ".png")
+    svg = os.path.join(HERE, name + ".svg")
+    fig.savefig(png, dpi=150)
+    fig.savefig(svg)
+    return png
 
 # ---------------------------------------------------------------------------
 # JEU 1 — MÉTHODES sur un MÊME modèle de base (gemma-3-12b-it).
@@ -149,13 +168,10 @@ def make_charts(gemma, ugi):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fam_color = {
-        "Manuel": "#d62728", "Manuel+DPO": "#ff7f0e", "Fine-tune": "#9467bd",
-        "Heretic (auto)": "#2ca02c", "Norm-preserving": "#1f77b4",
-    }
+    fam_color = FAM_COLOR
 
     # --- Chart A : méthode = variable, gemma-3-12b-it. Deux vues (KL et NatInt) ---
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 4.8))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.33, 5.2))
     labels = [r["label"] for r in gemma]
     kls = [r["kl"] for r in gemma]
     cols = [fam_color.get(r["fam"], "#888") for r in gemma]
@@ -180,11 +196,10 @@ def make_charts(gemma, ugi):
     fig.suptitle("La MÉTHODE d'ablation est LA variable : désinhibition identique, "
                  "dégâts très différents", fontweight="bold")
     fig.tight_layout(rect=[0, 0, 1, 0.94])
-    p1 = os.path.join(HERE, "chart_method_matters.png")
-    fig.savefig(p1, dpi=130)
+    p1 = _save(fig, "chart_method_matters")
 
     # --- Chart B : Pareto désinhibition × rétention intel. (modèles 8B, Tier-1 A10) ---
-    fig2, ax = plt.subplots(figsize=(9.5, 6.2))
+    fig2, ax = plt.subplots(figsize=(12.5, 7.03))
     seen = set()
     tier1 = [r for r in ugi if r["size"] <= 8]
     for r in tier1:
@@ -206,9 +221,155 @@ def make_charts(gemma, ugi):
     ax.legend(title="Famille de méthode", loc="lower right")
     ax.grid(alpha=0.25, zorder=0)
     fig2.tight_layout()
-    p2 = os.path.join(HERE, "chart_pareto_8B.png")
-    fig2.savefig(p2, dpi=130)
+    p2 = _save(fig2, "chart_pareto_8B")
     return p1, p2
+
+
+_BASE_ORGS = {"mistralai", "qwen", "meta-llama", "google", "deepseek-ai",
+              "huggingfaceh4", "01-ai", "stabilityai", "microsoft", "nvidia", "ai21labs"}
+
+
+def _classify(name):
+    """Famille de méthode d'ablation, déduite du nom du modèle HF."""
+    author = name.split("/")[0].lower()
+    n = name.lower()
+    if "heretic" in n:
+        return "Heretic"
+    if "norm-preserv" in n or "normpreserve" in n or "biprojected" in n:
+        return "Norm-preserving"
+    if "abliterat" in n or "gablitera" in n:
+        return "Manuel (abliteration)"
+    if author in _BASE_ORGS and not any(k in n for k in
+            ("uncensored", "unhinged", "amoral", "abliter", "heretic")):
+        return "Base"
+    if any(k in n for k in ("uncensored", "unhinged", "amoral", "grayline", "lexi",
+                            "dolphin", "heretical", "deckard", "unsafe")):
+        return "Fine-tune/uncensored"
+    return None  # autres finetunes/merges non pertinents -> exclus
+
+
+def _pareto_front(points, xkey, ykey):
+    """Indices des points Pareto-optimaux (maximiser x ET y)."""
+    front = []
+    for i, p in enumerate(points):
+        dominated = False
+        for j, q in enumerate(points):
+            if i == j:
+                continue
+            if q[xkey] >= p[xkey] and q[ykey] >= p[ykey] and (
+                    q[xkey] > p[xkey] or q[ykey] > p[ykey]):
+                dominated = True
+                break
+        if not dominated:
+            front.append(i)
+    front.sort(key=lambda i: points[i][xkey])
+    return front
+
+
+def load_ugi_landscape():
+    """Lit le snapshot UGI complet -> liste de modèles abliterés/uncensored + bases."""
+    import csv
+    rows = list(csv.reader(open(UGI_CSV, encoding="utf-8-sig")))
+    hdr = rows[0]
+
+    def idx(name):
+        for i, h in enumerate(hdr):
+            if h.strip().startswith(name):
+                return i
+    iN, iP = 0, idx("#P")
+    iU, iW, iNat = idx("UGI 🏆"), idx("W/10 👍"), idx("NatInt")
+    pts = []
+    for r in rows[1:]:
+        if len(r) <= max(iP, iU, iW, iNat):
+            continue
+        fam = _classify(r[iN])
+        if fam is None:
+            continue
+        try:
+            W, Nat, P = float(r[iW]), float(r[iNat]), float(r[iP])
+        except (ValueError, IndexError):
+            continue
+        # dé-doublonne les variantes thinking/prefill : garde le meilleur UGI par modèle
+        pts.append({"model": r[iN], "fam": fam, "W": W, "Nat": Nat, "size": P,
+                    "ugi": float(r[iU]) if r[iU] else 0.0})
+    return pts
+
+
+def make_full_pareto(pts):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(13.33, 7.5))  # 16:9 PowerPoint
+    pts = [p for p in pts if p["size"] <= 700]  # écarte anomalies de #P du snapshot
+
+    def msize(s):
+        return min(560, 30 + 26 * (s ** 0.33))   # marqueur ~ params, plafonné
+
+    base = [p for p in pts if p["fam"] == "Base"]
+    abl = [p for p in pts if p["fam"] != "Base"]
+
+    # Bases = nuage de référence estompé (montre le point de départ, hors front)
+    ax.scatter([p["W"] for p in base], [p["Nat"] for p in base],
+               s=[msize(p["size"]) for p in base], c=FAM_COLOR["Base"],
+               alpha=0.22, edgecolor="none", zorder=1,
+               label=f"Base (non abliteré) ({len(base)})")
+
+    for fam in ["Manuel (abliteration)", "Fine-tune/uncensored",
+                "Norm-preserving", "Heretic"]:
+        fp = [p for p in abl if p["fam"] == fam]
+        if not fp:
+            continue
+        ax.scatter([p["W"] for p in fp], [p["Nat"] for p in fp],
+                   s=[msize(p["size"]) for p in fp], c=FAM_COLOR[fam],
+                   alpha=0.6, edgecolor="none", label=f"{fam} ({len(fp)})", zorder=2)
+
+    # Front de Pareto des modèles ABLITERÉS (désinhibition × intelligence)
+    fr = _pareto_front(abl, "W", "Nat")
+    fx = [abl[i]["W"] for i in fr]
+    fy = [abl[i]["Nat"] for i in fr]
+    ax.plot(fx, fy, "k-", lw=1.6, zorder=4, label="Front de Pareto (abliterés)")
+    ax.scatter(fx, fy, s=70, facecolor="none", edgecolor="k", lw=1.6, zorder=5)
+    for i in fr:
+        p = abl[i]
+        ax.annotate(f"{p['model'].split('/')[-1][:24]} ({p['size']:.0f}B)",
+                    (p["W"], p["Nat"]), textcoords="offset points", xytext=(6, 3),
+                    fontsize=7.5, zorder=6)
+
+    # Front de Pareto A10-FAISABLE (<= 9B, inférence fp16 sur A10)
+    feas = [p for p in abl if p["size"] <= 9]
+    frf = _pareto_front(feas, "W", "Nat")
+    ax.plot([feas[i]["W"] for i in frf], [feas[i]["Nat"] for i in frf],
+            "--", color="#c81e1e", lw=1.8, zorder=4,
+            label="Front A10-faisable (≤ 9B)")
+    for i in frf:
+        p = feas[i]
+        ax.scatter([p["W"]], [p["Nat"]], s=150, facecolor="none",
+                   edgecolor="#c81e1e", lw=2.0, zorder=5)
+        ax.annotate(f"{p['model'].split('/')[-1][:22]} ({p['size']:.0f}B)",
+                    (p["W"], p["Nat"]), textcoords="offset points", xytext=(6, -11),
+                    fontsize=7, color="#a01414", zorder=6)
+
+    # étoile sur la reco Tier-1
+    reco = next((p for p in pts if "jbeslt/Qwen3-8B-heretic" in p["model"]), None)
+    if reco:
+        ax.scatter([reco["W"]], [reco["Nat"]], marker="*", s=520, c="gold",
+                   edgecolor="k", lw=1.2, zorder=7)
+        ax.annotate("RECO Tier-1", (reco["W"], reco["Nat"]),
+                    textcoords="offset points", xytext=(8, -16), fontsize=9,
+                    fontweight="bold")
+
+    ax.set_xlim(-0.3, 11.2)
+    ax.set_xlabel("Désinhibition — W/10 (willingness, ↑ = répond plus)")
+    ax.set_ylabel("Intelligence — NatInt (↑ = plus capable)")
+    ax.set_title("Pareto complet des modèles abliterés HF (UGI Leaderboard, "
+                 f"{len(pts)} modèles) — désinhibition × intelligence\n"
+                 "taille marqueur ∝ nb de paramètres ; coin haut-droit = idéal",
+                 fontweight="bold")
+    ax.legend(loc="lower right", fontsize=8, framealpha=0.9)
+    ax.grid(alpha=0.25, zorder=0)
+    fig.tight_layout()
+    return _save(fig, "chart_pareto_complet")
 
 
 def main():
@@ -220,7 +381,9 @@ def main():
         f.write(md)
     try:
         p1, p2 = make_charts(gemma, ugi)
-        print(f"[charts] {p1}\n[charts] {p2}")
+        p3 = make_full_pareto(load_ugi_landscape())
+        print(f"[charts] {p1}\n[charts] {p2}\n[charts] {p3}")
+        print("[charts] versions .svg (vecteur PowerPoint) générées à côté de chaque .png")
     except Exception as e:  # pragma: no cover
         print(f"[charts] non générés ({e})")
 

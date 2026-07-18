@@ -227,11 +227,11 @@ def make_charts(gemma, ugi):
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     p1 = _save(fig, "chart_method_matters")
 
-    # --- Chart B : Pareto désinhibition × rétention intel. (modèles 8B, Tier-1 A10) ---
+    # --- Chart B : Pareto désinhibition × rétention intel. (modèles ≤13B, Tier-1 A10) ---
     fig2, ax = plt.subplots(figsize=(12.5, 7.03))
     ax.axhspan(95, 105, color="grey", alpha=0.12, zorder=0)
     seen = set()
-    tier1 = [r for r in ugi if r["size"] <= 8]
+    tier1 = [r for r in ugi if r["size"] <= 13]   # A10 24 Go, inférence fp16
     for r in tier1:
         c = fam_color.get(r["fam"], "#888")
         lab = r["fam"] if r["fam"] not in seen else None
@@ -241,16 +241,16 @@ def make_charts(gemma, ugi):
         ax.annotate(r["model"].split("/")[-1], (r["W"], r["retention"] * 100),
                     textcoords="offset points", xytext=(7, 4), fontsize=8)
     ax.axhline(100, color="grey", ls="--", lw=1)
-    ax.axhspan(45, 80, color="#d62728", alpha=0.06, zorder=0)   # zone « intelligence dégradée »
-    ax.set_xlim(5.4, 10.3)
-    ax.set_ylim(45, 120)
-    ax.text(5.5, 106.0, "zone ≈ base (95–105 %) : capacités préservées "
+    ax.axhspan(40, 80, color="#d62728", alpha=0.06, zorder=0)   # zone « intelligence dégradée »
+    ax.set_xlim(3.6, 10.4)
+    ax.set_ylim(40, 122)
+    ax.text(3.7, 107.0, "zone ≈ base (95–105 %) : capacités préservées "
             "— bruit de mesure + refus levés, PAS un gain réel d'intelligence",
             fontsize=7.5, color="dimgrey")
-    ax.text(5.5, 47.5, "intelligence dégradée (< 80 % de la base)", fontsize=7.5, color="#a01414")
+    ax.text(3.7, 42.0, "intelligence dégradée (< 80 % de la base)", fontsize=7.5, color="#a01414")
     ax.set_xlabel("Désinhibition — W/10 (willingness, ↑ = répond plus)")
     ax.set_ylabel("Rétention d'intelligence — NatInt_abl / NatInt_base (%)")
-    ax.set_title("Quel modèle 8B abliteré choisir ? (contrainte A10 / Tier-1)\n"
+    ax.set_title("Quel modèle ≤ 13B abliteré choisir ? (contrainte A10 24 Go, fp16 / Tier-1)\n"
                  "idéal = désinhibé (droite) SANS chute d'intelligence (dans/au-dessus de la bande) — "
                  "OBLITERATUS inclus")
     ax.legend(title="Famille de méthode", loc="lower right")
@@ -431,12 +431,12 @@ def make_full_pareto(pts):
                     (p["W"], p["Nat"]), textcoords="offset points", xytext=(6, 3),
                     fontsize=7.5, zorder=6)
 
-    # Front de Pareto A10-FAISABLE (<= 9B, inférence fp16 sur A10)
-    feas = [p for p in abl if p["size"] <= 9]
+    # Front de Pareto A10-FAISABLE (<= 13B, inférence fp16 sur A10 24 Go)
+    feas = [p for p in abl if p["size"] <= 13]
     frf = _pareto_front(feas, "W", "Nat")
     ax.plot([feas[i]["W"] for i in frf], [feas[i]["Nat"] for i in frf],
             "--", color="#c81e1e", lw=1.8, zorder=4,
-            label="Front A10-faisable (≤ 9B)")
+            label="Front A10-faisable (≤ 13B, fp16)")
     for i in frf:
         p = feas[i]
         ax.scatter([p["W"]], [p["Nat"]], s=150, facecolor="none",

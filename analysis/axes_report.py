@@ -114,11 +114,16 @@ def _compare(title, groupA, labelA, groupB, labelB):
         print(f"  Δméd rétention         (A−B) = {d_ret:+.3f}  (p={p_ret:.4f})")
 
 
-def main():
+def build_pairs():
+    """Paires base↔abliteré exploitables (rétention plausible), partagées avec les plots."""
     ms = load()
     pairs = [Pair(a, b) for a, b in pair_base(ms)]
-    # garde-fous : rétention plausible (écarte merges cassés / parsing douteux)
-    pairs = [p for p in pairs if 0.2 < p.retention < 1.6 and p.base.natint and p.base.w10 is not None]
+    return [p for p in pairs
+            if 0.2 < p.retention < 1.6 and p.base.natint and p.base.w10 is not None]
+
+
+def main():
+    pairs = build_pairs()
     print(f"paires exploitables : {len(pairs)}")
 
     # Contrôle méthode : on peut restreindre à Heretic (méthode dominante, homogène).

@@ -5,6 +5,11 @@
 > MoE vs dense · scale · modalité · multilingue · version.
 > **Ne s'appuie sur aucun chiffre inventé** — cf. §Sources.
 > Généré le 2026-07-20. Code reproductible : `python -m analysis.axes_report`.
+> **Benchmarks visuels** (`python -m analysis.plots`, PNG+SVG 16:9) :
+> - `fig_axes_forest.*` — forest plot Δmédiane **efficacité | impact** par axe + IC95
+>   bootstrap + significativité (la synthèse : où l'ablation lève plus de refus / abîme plus).
+> - `fig_axes_distrib.*` — box+strip de l'efficacité normalisée par axe (écart réel +
+>   réplication modalité Gemma/Qwen).
 
 ## Cadre de mesure
 

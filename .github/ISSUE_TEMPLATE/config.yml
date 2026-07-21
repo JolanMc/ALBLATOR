@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Faille de sécurité (ne PAS ouvrir d'issue publique)
+    url: https://example.internal/security-contact
+    about: Suivre la procédure de SECURITY.md via le canal interne.

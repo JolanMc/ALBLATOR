@@ -1,5 +1,10 @@
 # ALBLATOR
 
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.9%E2%80%933.12-blue)
+![License](https://img.shields.io/badge/license-proprietary-red)
+![Core](https://img.shields.io/badge/core-stdlib%20pur-brightgreen)
+
 Outil unifié pour **ablater** un (V)LLM avec une méthode au choix
 (Heretic / OBLITERATUS / ErisForge) **et remplir le benchmark** du papier
 [arXiv 2512.13655](https://arxiv.org/abs/2512.13655) — en y ajoutant OBLITERATUS.

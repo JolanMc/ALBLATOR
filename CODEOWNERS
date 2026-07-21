@@ -1,0 +1,15 @@
+# Code owners — révision obligatoire par défaut.
+# Remplacer @alblator-maintainers par l'équipe/handle GitHub réel de l'org.
+# Docs : https://docs.github.com/articles/about-code-owners
+
+*                       @alblator-maintainers
+
+# Cœur & CLI
+/ablator/               @alblator-maintainers
+/ablator/backends/      @alblator-maintainers
+
+# CI / gouvernance / sécurité
+/.github/               @alblator-maintainers
+/SECURITY.md            @alblator-maintainers
+/LICENSE                @alblator-maintainers
+/pyproject.toml         @alblator-maintainers

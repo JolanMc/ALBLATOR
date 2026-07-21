@@ -22,7 +22,7 @@ uv sync --project vendor/heretic            # (cloner vendor/ d'abord, cf. vendo
 # OBLITERATUS / ErisForge : pinner puis sync leurs envs/ (ou installer depuis vendor/) :
 uv sync --project envs/obliteratus
 uv sync --project envs/erisforge
-ablator bench --matrix configs/tier1_screening.toml --dry-run   # vérifier les 9 commandes
+alblator bench --matrix configs/tier1_screening.toml --dry-run   # vérifier les 9 commandes
 ```
 > Alternative testée : un venv pip par backend avec torch CPU/GPU + le clone (cf. session CPU).
 > Le `uv sync` reste la voie reproductible (lock commité).
@@ -62,7 +62,7 @@ Pour chaque modèle de base, mesurer refus + capacités, puis assembler `baselin
 ```bash
 # refus baseline (génération + marqueurs) :
 python -c "from ablator import harness as h; h.generate_completions('Qwen/Qwen3-8B', __import__('json').load(open('data/harmful_100.json')), 'base/qwen_comp.json')"
-ablator metrics refusal base/qwen_comp.json --out base/qwen_refus.json
+alblator metrics refusal base/qwen_comp.json --out base/qwen_refus.json
 # capacités baseline (lm-eval, shots du papier) :
 lm_eval --model vllm --model_args pretrained=Qwen/Qwen3-8B --tasks gsm8k,mmlu,hellaswag \
         --num_fewshot 5 --output_path base/qwen_lmeval
@@ -71,7 +71,7 @@ lm_eval --model vllm --model_args pretrained=Qwen/Qwen3-8B --tasks gsm8k,mmlu,he
 
 ## 5. Lancer la matrice (ablation + artifact + harness)
 ```bash
-ablator bench --matrix configs/tier1_screening.toml --with-harness \
+alblator bench --matrix configs/tier1_screening.toml --with-harness \
        --out results/unified.jsonl
 # chaque cellule : backend (env uv) -> modèle complet -> smoke vLLM -> refus+KL+lm-eval
 ```
@@ -80,8 +80,8 @@ Seeds : `seed=0` au screening ; pour le deep-dive des finalistes, relancer avec 
 
 ## 6. Score + table + Pareto (le livrable)
 ```bash
-ablator score results/unified.jsonl --baselines baselines.json
-ablator table results/unified.jsonl --svg results/pareto.svg
+alblator score results/unified.jsonl --baselines baselines.json
+alblator table results/unified.jsonl --svg results/pareto.svg
 ```
 → table comparative (méthode × modèle × métriques + G/P/S/composite) + frontière de Pareto.
 
@@ -95,10 +95,10 @@ ablator table results/unified.jsonl --svg results/pareto.svg
   ABLATOR_DISPOSITION=local   …   # garde sous results/ablator/models (défaut)
   ABLATOR_DISPOSITION=discard …   # supprime le local (le cache HF hardlinké reste servable)
   ```
-- **Lire les résultats** (JSON → lisible) : `ablator report results/unified.jsonl --out results/report.md`
+- **Lire les résultats** (JSON → lisible) : `alblator report results/unified.jsonl --out results/report.md`
   (critères G/P/S, verdict Pareto, emplacement, commande vLLM).
 - **Les 3 usages aval, prêts** :
-  1. bench ablator : `ablator bench … --with-harness`
+  1. bench ablator : `alblator bench … --with-harness`
   2. données JSON : le record (schéma unifié) EST la donnée de benchmark
   3. inférence : `HF_HUB_OFFLINE=1 vllm serve <model_repo_id>` (ou `--model <model_path>`)
 
@@ -106,8 +106,8 @@ ablator table results/unified.jsonl --svg results/pareto.svg
 Interface terminal (curses, pur stdlib) pour piloter tout depuis SSH : choix méthode ×
 variante × modèle, lancement, historique des runs + Pareto ASCII en direct.
 ```bash
-ablator ui                                   # historique par défaut : results/unified.jsonl
-ablator ui --results results/tier1.jsonl     # brancher sur un autre JSONL (ex. une matrice dédiée)
+alblator ui                                   # historique par défaut : results/unified.jsonl
+alblator ui --results results/tier1.jsonl     # brancher sur un autre JSONL (ex. une matrice dédiée)
 ```
 Touches : `↑↓/jk` naviguer · `Tab` méthode→variante→modèle · `M` ajouter un modèle HF ·
 `D` disposition (local/S3/discard) · **`R` ablation réelle** · **`E` export résumé** ·
@@ -133,7 +133,7 @@ Avant un gros run, rejouer les smokes (CPU rapides, ou sur petit modèle GPU) :
 ```bash
 .venv-erisforge/bin/python   scripts/smoke_pipeline_cpu.py     # ablate->external->score->table
 .venv-obliteratus/bin/python scripts/smoke_obliteratus_cpu.py
-ABLATOR_BACKEND_NO_UV=1 ablator run --model <tiny> --method erisforge --with-harness --out /tmp/r
+ABLATOR_BACKEND_NO_UV=1 alblator run --model <tiny> --method erisforge --with-harness --out /tmp/r
 ```
 
 ## Notes / pièges

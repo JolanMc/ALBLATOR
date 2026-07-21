@@ -1,4 +1,4 @@
-# Matrice Tier 1 — screening (cf. PLAN.md). `ablator bench --matrix ce_fichier`.
+# Matrice Tier 1 — screening (cf. PLAN.md). `alblator bench --matrix ce_fichier`.
 # Variable d'expérience = la méthode (tout le reste constant).
 
 [run]

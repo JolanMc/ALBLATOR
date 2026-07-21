@@ -34,7 +34,7 @@ Windows) et vérifie que la TUI se lance. **Aucun backend lourd** à ce stade.
 
 ## 3. Étape 2/2 — lancer la TUI et installer les méthodes à la demande
 ```bat
-bin\ablator.bat ui
+bin\alblator.bat ui
 ```
 Dans la TUI : sélectionne une méthode puis
 - **`[I]`** → installe son env (`.venv-erisforge`, `.venv-obliteratus`, ou `envs\heretic\.venv`),

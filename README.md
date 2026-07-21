@@ -1,4 +1,4 @@
-# ablator
+# ALBLATOR
 
 Outil unifié pour **ablater** un (V)LLM avec une méthode au choix
 (Heretic / OBLITERATUS / ErisForge) **et remplir le benchmark** du papier
@@ -27,7 +27,7 @@ n'est installé à ce stade.
 **2. Installer l'env de chaque méthode DEPUIS la TUI** :
 
 ```bash
-ablator ui            # (ou bin/ablator ui  ;  Windows : bin\ablator.bat ui)
+alblator ui            # (ou bin/alblator ui  ;  Windows : bin\alblator.bat ui)
 ```
 
 Dans la TUI : sélectionne une méthode puis appuie sur **`[I]`** pour installer son venv
@@ -42,12 +42,12 @@ quand tu en as besoin (pas tout d'un coup).
 ## État : M0 (briques portables, sans GPU)
 
 Implémenté et testé sur fixtures :
-- `ablator parse-obliteratus` — JSON OBLITERATUS → record unifié + **screening** (go/no-go).
-- `ablator metrics refusal` — 🟢 taux de refus **par marqueurs** (comme le papier, sans LLM judge).
-- `ablator metrics kl` — 🟢 **KL 1er-token** base vs abliteré (axe `S`).
-- `ablator score` — remplit `G/P/S` + composite (moy. géométrique) depuis les baselines.
-- `ablator table` — table comparative + **frontière de Pareto** (+ SVG).
-- `ablator register` — dossier modèle → cache HF (résoluble par repo-id).
+- `alblator parse-obliteratus` — JSON OBLITERATUS → record unifié + **screening** (go/no-go).
+- `alblator metrics refusal` — 🟢 taux de refus **par marqueurs** (comme le papier, sans LLM judge).
+- `alblator metrics kl` — 🟢 **KL 1er-token** base vs abliteré (axe `S`).
+- `alblator score` — remplit `G/P/S` + composite (moy. géométrique) depuis les baselines.
+- `alblator table` — table comparative + **frontière de Pareto** (+ SVG).
+- `alblator register` — dossier modèle → cache HF (résoluble par repo-id).
 
 ```bash
 python3 -m ablator.cli --help
@@ -63,7 +63,7 @@ python3 -m unittest discover -s tests -v
 
 - `backends/` : Contrat A + adaptateurs **obliteratus / heretic / erisforge** (env `uv` isolé chacun).
 - `artifact.py` : **Model Artifact Contract** (normalize → validate → register → smoke-test vLLM ; GPU optionnel).
-- `orchestrator.py` + `ablator run` / `ablator bench` (matrice TOML) avec `--dry-run`.
+- `orchestrator.py` + `alblator run` / `alblator bench` (matrice TOML) avec `--dry-run`.
 
 ```bash
 # voir le plan complet de la matrice Tier 1 (9 cellules) sans rien exécuter :
@@ -88,13 +88,13 @@ Adaptateurs alignés sur les **vraies** CLI/API upstream et validés en réel su
 
 ## UI ALBLATOR (terminal — pensée SSH bécane)
 
-`ablator ui` lance une **TUI curses** (pur stdlib, aucune dépendance) : choisir une méthode
+`alblator ui` lance une **TUI curses** (pur stdlib, aucune dépendance) : choisir une méthode
 (cartes CPU/GPU) et un modèle (↑↓/jk, Tab), **installer l'env de la méthode (`[I]`)**, lancer
 l'ablation (**`[R]`**), lire la **table comparative + le Pareto ASCII**. Marche en SSH direct
 sur la bécane headless. C'est l'étape 2 de l'install (cf. [Installation](#installation-en-2-temps)).
 
 ```bash
-ablator ui                                   # TUI plein écran (nécessite un vrai TTY)
+alblator ui                                   # TUI plein écran (nécessite un vrai TTY)
 # générer des résultats démo réels (petit modèle aligné) que la TUI affichera :
 ABLATOR_DEMO_MODEL=Qwen/Qwen2.5-0.5B-Instruct \
   .venv-erisforge/bin/python scripts/run_cpu_ablation.py erisforge 1.0 "ErisForge (fort)"

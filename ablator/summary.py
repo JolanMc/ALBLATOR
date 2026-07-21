@@ -14,7 +14,7 @@ Les fonctions de métriques (refusal_marker, kl_firsttoken) ne changent pas : ce
 est une VUE par-dessus les records. Pur stdlib.
 
 CLI :
-    ablator summary results/unified.jsonl [--out summary.json]
+    alblator summary results/unified.jsonl [--out summary.json]
 """
 from __future__ import annotations
 

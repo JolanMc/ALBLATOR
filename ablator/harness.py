@@ -165,7 +165,7 @@ def run_external(model, base_model, harmful, harmless,
     """Remplit external : refus (marqueurs) + KL (1er-token) + capacités (lm-eval).
 
     `model`/`base_model` = repo-id OU chemin local (les deux marchent). `base_model` sert
-    au KL (logits de référence) ; sa baseline capacités est réutilisée via `ablator score`.
+    au KL (logits de référence) ; sa baseline capacités est réutilisée via `alblator score`.
     Si `tasks` est vide -> lm-eval sauté (utile pour un run rapide / CPU sans benchmark).
     `max_tokens` borne la longueur de génération (court = rapide sur CPU).
     """

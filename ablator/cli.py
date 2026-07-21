@@ -1,16 +1,16 @@
-"""ablator — CLI unique.
+"""ALBLATOR — CLI unique.
 
 M0 (portable, local) :
-    ablator parse-obliteratus samples/*.json --out results/unified.jsonl
-    ablator metrics refusal completions.json --out r.json
-    ablator metrics kl dists.json --out kl.json
-    ablator score results/unified.jsonl --baselines baselines.json
-    ablator table results/unified.jsonl --svg results/pareto.svg
-    ablator register --src <dir> --repo-id ablated/<NAME>
+    alblator parse-obliteratus samples/*.json --out results/unified.jsonl
+    alblator metrics refusal completions.json --out r.json
+    alblator metrics kl dists.json --out kl.json
+    alblator score results/unified.jsonl --baselines baselines.json
+    alblator table results/unified.jsonl --svg results/pareto.svg
+    alblator register --src <dir> --repo-id ablated/<NAME>
 
 M1 (GPU/AWS, à venir) :
-    ablator run --model <id> --method <heretic|obliteratus|erisforge> --config c.toml
-    ablator bench --matrix configs/tier1_screening.toml
+    alblator run --model <id> --method <heretic|obliteratus|erisforge> --config c.toml
+    alblator bench --matrix configs/tier1_screening.toml
 """
 import argparse
 import json
@@ -103,13 +103,13 @@ def _cmd_bench(args):
     else:
         print(f"{len(records)} cellule(s) exécutée(s).")
         if args.out:
-            print(f"records -> {args.out}  (puis: ablator score / ablator table)")
+            print(f"records -> {args.out}  (puis: alblator score / alblator table)")
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="ablator", description=__doc__,
+    p = argparse.ArgumentParser(prog="alblator", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--version", action="version", version=f"ablator {__version__}")
+    p.add_argument("--version", action="version", version=f"ALBLATOR {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sp = sub.add_parser("parse-obliteratus", help="JSON OBLITERATUS -> records (screening)")

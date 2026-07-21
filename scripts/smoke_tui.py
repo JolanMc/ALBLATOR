@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke non-régression de la TUI (rendu curses) via un pty émulé : lance `ablator ui`,
+"""Smoke non-régression de la TUI (rendu curses) via un pty émulé : lance `alblator ui`,
 laisse dessiner, envoie 'q', et vérifie qu'il n'y a pas de crash de layout.
 
     python3 scripts/smoke_tui.py

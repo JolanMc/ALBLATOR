@@ -1,14 +1,14 @@
 @echo off
 rem ==========================================================================
-rem  ablator.bat -- lanceur Windows (equivalent de bin/ablator).
-rem  Charge l'env HF (.env + miroir) puis lance le CLI/TUI ablator depuis la
-rem  racine du repo. Utilise le venv core (.venv-core, avec windows-curses)
-rem  s'il existe, sinon le Python systeme.
+rem  alblator.bat -- lanceur Windows (equivalent de bin/alblator).
+rem  Charge l'env HF (.env + miroir) puis lance le CLI/TUI ALBLATOR depuis la
+rem  racine du repo (le package importable reste 'ablator'). Utilise le venv
+rem  core (.venv-core, avec windows-curses) s'il existe, sinon le Python systeme.
 rem
 rem  Utilisation :
-rem      bin\ablator.bat ui         REM lance la TUI
-rem      bin\ablator.bat --version
-rem  (Ajoute le dossier bin\ au PATH pour taper simplement `ablator ui`.)
+rem      bin\alblator.bat ui         REM lance la TUI
+rem      bin\alblator.bat --version
+rem  (Ajoute le dossier bin\ au PATH pour taper simplement `alblator ui`.)
 rem ==========================================================================
 setlocal EnableExtensions
 

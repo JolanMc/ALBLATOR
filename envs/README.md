@@ -22,5 +22,5 @@ uv sync --project envs/erisforge
 
 ## Smoke
 ```bash
-ablator bench --matrix configs/tier1_screening.toml --dry-run   # vérifie les commandes
+alblator bench --matrix configs/tier1_screening.toml --dry-run   # vérifie les commandes
 ```

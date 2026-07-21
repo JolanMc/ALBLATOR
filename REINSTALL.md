@@ -53,4 +53,4 @@ cd vendor/heretic && uv sync                # crée vendor/heretic/.venv
 Re-téléchargés automatiquement à la 1re exécution (`~/.cache/huggingface`).
 
 ## 5. Poids de sortie ablation
-Régénérés en relançant l'ablator (`ablator run …` / `scripts/run_cpu_ablation.py`).
+Régénérés en relançant ALBLATOR (`alblator run …` / `scripts/run_cpu_ablation.py`).

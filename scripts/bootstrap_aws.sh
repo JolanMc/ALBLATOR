@@ -58,19 +58,19 @@ else
 fi
 
 # --------------------------------------------------------------------------
-step "1b. Commande 'ablator' (lanceur, sans install — PEP668/firewall-proof)"
+step "1b. Commande 'alblator' (lanceur, sans install — PEP668/firewall-proof)"
 # core = pur stdlib -> pas besoin de pip install (qui casse sur externally-managed).
-# On expose bin/ablator (= python3.12 -m ablator depuis le repo) et on le lie sur le PATH.
+# On expose bin/alblator (= python3.12 -m ablator depuis le repo) et on le lie sur le PATH.
 if [ "${STATUS[py]}" = "OK" ]; then
-  chmod +x "$ROOT/bin/ablator"
+  chmod +x "$ROOT/bin/alblator"
   if echo ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
-    mkdir -p "$HOME/.local/bin"; ln -sfn "$ROOT/bin/ablator" "$HOME/.local/bin/ablator"
+    mkdir -p "$HOME/.local/bin"; ln -sfn "$ROOT/bin/alblator" "$HOME/.local/bin/alblator"
     hash -r 2>/dev/null || true
-    echo "✔ 'ablator' -> ~/.local/bin/ablator (sur le PATH)"
+    echo "✔ 'alblator' -> ~/.local/bin/alblator (sur le PATH)"
   else
-    echo "ℹ  'ablator' dispo via $ROOT/bin/ablator (ajoute bin/ au PATH, sinon: python3.12 -m ablator …)"
+    echo "ℹ  'alblator' dispo via $ROOT/bin/alblator (ajoute bin/ au PATH, sinon: python3.12 -m ablator …)"
   fi
-  "$ROOT/bin/ablator" --version >/dev/null 2>&1 \
+  "$ROOT/bin/alblator" --version >/dev/null 2>&1 \
     && { echo "✔ lanceur OK"; mark ablator "OK"; } \
     || { echo "❌ lanceur KO"; mark ablator "FAIL"; }
 else
@@ -128,7 +128,7 @@ printf "  %-14s %-10s %-10s\n" "heretic"     "${STATUS[heretic_i]:-?}"     "${ST
 echo
 echo "  env HF: ${STATUS[env]:-?}   python: ${STATUS[py]:-?}   uv: ${STATUS[uv]:-?}   ablator: ${STATUS[ablator]:-?}"
 echo
-echo "  Lancer le TUI :   ablator ui   (ou, sans install : cd $ROOT && python3.12 -m ablator ui)"
+echo "  Lancer le TUI :   alblator ui   (ou, sans install : cd $ROOT && python3.12 -m alblator ui)"
 echo
 echo "  Smoke-tests complets (téléchargent un tiny-model via le miroir HF) :"
 echo "    .venv-erisforge/bin/python   scripts/smoke_erisforge_cpu.py"

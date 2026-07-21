@@ -51,6 +51,6 @@
 - **Les scores + la méthode restent dans le JSONL même si le modèle est jeté ou poussé en S3** → le Pareto est toujours reconstituable.
 
 ## Que faire de chaque modèle (prêt à l'emploi)
-1. **Benchmark ablator** : `ablator bench --matrix … --with-harness` (mesure tout).
+1. **Benchmark ablator** : `alblator bench --matrix … --with-harness` (mesure tout).
 2. **Données JSON** : chaque record (schéma unifié) EST la donnée de benchmark (refusal/capabilities/surgicalness/score) — réutilisable directement.
 3. **Inférence vLLM** : `vllm serve <model_repo_id>` (modèle complet enregistré en cache HF) ou `--model <model_path>`.

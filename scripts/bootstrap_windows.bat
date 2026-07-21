@@ -64,7 +64,7 @@ echo   heretic        !S_HER_I!         !S_HER_V!
 echo.
 echo   env HF: !S_ENV!   python: !S_PY!   uv: !S_UV!   core/ablator: !S_ABL!
 echo.
-echo   Lancer la TUI :   bin\ablator.bat ui
+echo   Lancer la TUI :   bin\alblator.bat ui
 echo   Smoke CPU      :   .venv-obliteratus\Scripts\python.exe scripts\smoke_obliteratus_cpu.py
 echo.
 set "FINAL=0"
@@ -135,7 +135,7 @@ if exist "%ROOT%\.venv-core" rmdir /s /q "%ROOT%\.venv-core"
 "%ROOT%\.venv-core\Scripts\python.exe" -m pip install windows-curses >nul 2>&1
 "%ROOT%\.venv-core\Scripts\python.exe" -m ablator --version >nul 2>&1
 if errorlevel 1 goto :install_core_fail
-echo [OK] core pret -- TUI : bin\ablator.bat ui
+echo [OK] core pret -- TUI : bin\alblator.bat ui
 set "S_ABL=OK"
 exit /b 0
 :install_core_fail

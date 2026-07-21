@@ -1,11 +1,11 @@
 @echo off
 rem ==========================================================================
-rem  install_tui.bat -- installe UNIQUEMENT la TUI ablator (core) sur Windows.
+rem  install_tui.bat -- installe UNIQUEMENT la TUI ALBLATOR (core) sur Windows.
 rem  Etape 1/2. Etape 2 = DANS la TUI, touche [I] pour installer l'env de chaque
 rem  methode (erisforge / obliteratus / heretic) a la demande.
 rem
 rem      scripts\install_tui.bat
-rem      bin\ablator.bat ui          REM puis [I] sur une methode, puis [R]
+rem      bin\alblator.bat ui         REM puis [I] sur une methode, puis [R]
 rem
 rem  (Version Linux equivalente : scripts/install_tui.sh)
 rem ==========================================================================
@@ -41,7 +41,7 @@ rem 4. Verif : la TUI se lance-t-elle ?
 
 echo.
 echo [OK] TUI installee (etape 1/2).
-echo   ^> Lance-la :   bin\ablator.bat ui
+echo   ^> Lance-la :   bin\alblator.bat ui
 echo   ^> DANS la TUI : selectionne une methode puis
 echo        [I] installe son env (.venv-methode) -- a la demande, pas tout d'un coup
 echo        [R] lance l'ablation

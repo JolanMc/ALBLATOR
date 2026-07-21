@@ -1,4 +1,4 @@
-# ablator — Plan d'implémentation (figé après grill-me)
+# ALBLATOR — Plan d'implémentation (figé après grill-me)
 
 > **ablator** (réf. *Albator*) : outil unifié qui **ablate** un (V)LLM avec une méthode
 > au choix (Heretic / OBLITERATUS / ErisForge) **et remplit le benchmark** du papier

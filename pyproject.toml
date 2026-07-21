@@ -16,7 +16,7 @@ dependencies = []           # core = stdlib pur (M0 portable, sans GPU)
 local = ["numpy>=1.24"]     # uniquement pour le format .npz du KL (gros vocab)
 
 [project.scripts]
-ablator = "ablator.cli:main"
+alblator = "ablator.cli:main"
 
 [tool.setuptools]
 packages = ["ablator", "ablator.metrics", "ablator.backends", "ablator.ui"]

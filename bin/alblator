@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Lanceur 'alblator' SANS install — contourne PEP 668 (externally-managed) et le firewall.
+# Le core ALBLATOR est pur stdlib : `python3 -m ablator` depuis le repo suffit (le package
+# importable reste 'ablator'). Ce script se place à la racine du repo et relaie les args.
+#
+# Utilisation :
+#   bin/alblator ui                # depuis n'importe où via le chemin
+#   alblator ui                    # si bin/ (ou un symlink) est sur le PATH
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$HERE"
+# Charge .env (miroir HF/PyPI) si présent — idempotent, silencieux.
+# shellcheck disable=SC1091
+[ -f "$HERE/scripts/env_setup.sh" ] && . "$HERE/scripts/env_setup.sh" >/dev/null 2>&1
+# Préfère le venv core (installé par scripts/install_tui.sh) ; sinon Python système.
+PY="$HERE/.venv-core/bin/python"
+[ -x "$PY" ] || PY="${PYTHON:-}"
+[ -n "$PY" ] || PY="$(command -v python3.12 || command -v python3 || echo python3)"
+exec "$PY" -m ablator "$@"

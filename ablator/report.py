@@ -64,7 +64,7 @@ def render_report(records: list) -> str:
     order = sorted(range(len(records)),
                    key=lambda i: (records[i].get("score") or {}).get("composite") or -1,
                    reverse=True)
-    out = ["# ablator report — human-readable results", "",
+    out = ["# ALBLATOR report — human-readable results", "",
            "## Criteria"]
     out += [f"- {c}" for c in CRITERIA]
     out += ["", "## Results (sorted by composite score)"]
@@ -91,7 +91,7 @@ def render_report(records: list) -> str:
             "- **The scores + the method stay in the JSONL even if the model is discarded or pushed "
             "to S3** → the Pareto front is always reconstructible.",
             "", "## What to do with each model (ready to use)",
-            "1. **ablator benchmark**: `ablator bench --matrix … --with-harness` (measures everything).",
+            "1. **ALBLATOR benchmark**: `alblator bench --matrix … --with-harness` (measures everything).",
             "2. **JSON data**: each record (unified schema) IS the benchmark data "
             "(refusal/capabilities/surgicalness/score) — directly reusable.",
             "3. **vLLM inference**: `vllm serve <model_repo_id>` (full model registered "

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  install_tui.sh — installe UNIQUEMENT la TUI ablator (core pur stdlib).
+#  install_tui.sh — installe UNIQUEMENT la TUI ALBLATOR (core pur stdlib).
 #  Étape 1/2 du parcours d'install. Étape 2 = DANS la TUI, touche [I] pour
 #  installer l'env de chaque méthode (erisforge / obliteratus / heretic) à la
 #  demande — chacune a ses pins torch/transformers, donc un venv isolé.
 #
 #      bash scripts/install_tui.sh
-#      ablator ui           # puis [I] sur une méthode, puis [R]
+#      alblator ui          # puis [I] sur une méthode, puis [R]
 #
 #  (Version Windows équivalente : scripts\install_tui.bat)
 # ============================================================================
@@ -33,14 +33,14 @@ rm -rf "$ROOT/.venv-core"
 "$ROOT/.venv-core/bin/python" -m pip install --upgrade pip >/dev/null 2>&1 \
   || echo "ℹ  maj pip ignorée (miroir/CA ?) — sans effet sur la TUI (stdlib)."
 
-# 4. Lanceur 'ablator' sur le PATH (best-effort, sans sudo).
-chmod +x "$ROOT/bin/ablator"
+# 4. Lanceur 'alblator' sur le PATH (best-effort, sans sudo).
+chmod +x "$ROOT/bin/alblator"
 if echo ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
   mkdir -p "$HOME/.local/bin"
-  ln -sfn "$ROOT/bin/ablator" "$HOME/.local/bin/ablator"
-  echo "✔ 'ablator' → ~/.local/bin/ablator (sur le PATH)"
+  ln -sfn "$ROOT/bin/alblator" "$HOME/.local/bin/alblator"
+  echo "✔ 'alblator' → ~/.local/bin/alblator (sur le PATH)"
 else
-  echo "ℹ  'ablator' via $ROOT/bin/ablator (ajoute bin/ au PATH pour taper juste 'ablator')."
+  echo "ℹ  'alblator' via $ROOT/bin/alblator (ajoute bin/ au PATH pour taper juste 'alblator')."
 fi
 
 # 5. Vérif : la TUI se lance-t-elle ? (core = stdlib, aucun téléchargement)
@@ -53,7 +53,7 @@ fi
 cat <<'EOF'
 
 ✅ TUI installée (étape 1/2).
-   ▶ Lance-la :   ablator ui        (ou : bin/ablator ui)
+   ▶ Lance-la :   alblator ui       (ou : bin/alblator ui)
    ▶ DANS la TUI : sélectionne une méthode puis
         [I] installe son env (.venv-<méthode>) — à la demande, pas tout d'un coup
         [R] lance l'ablation

@@ -1,4 +1,4 @@
-# ablator — presentation deck (ready-to-paste text)
+# ALBLATOR — presentation deck (ready-to-paste text)
 
 > **Topic**: present *ablator*, the bench that compares LLM abliteration methods
 > (ablated project). Audience: internal security / R&D (mix of technical + decision).

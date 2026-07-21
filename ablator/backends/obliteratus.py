@@ -11,7 +11,6 @@ CLI réelle (vérifiée sur vendor/OBLITERATUS) :
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from .base import AblationBackend, AblationSpec, empty_internal
 

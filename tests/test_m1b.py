@@ -7,8 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import harness                       # noqa: E402
-from ablator.metrics import lm_eval_run           # noqa: E402
+from ablator import harness  # noqa: E402
+from ablator.metrics import lm_eval_run  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures"
 

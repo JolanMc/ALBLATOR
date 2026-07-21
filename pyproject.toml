@@ -15,6 +15,7 @@ dependencies = []           # core = stdlib pur (M0 portable, sans GPU)
 # Ici seulement le confort local :
 local = ["numpy>=1.24"]         # uniquement pour le format .npz du KL (gros vocab)
 viz = ["matplotlib>=3.5"]       # figures analysis/ + presentation/ (le core reste pur stdlib)
+dev = ["ruff>=0.6", "pre-commit>=3.5"]   # lint/format + hooks (voir CONTRIBUTING.md)
 
 [project.scripts]
 alblator = "ablator.cli:main"
@@ -25,3 +26,22 @@ packages = ["ablator", "ablator.metrics", "ablator.backends", "ablator.ui"]
 [tool.setuptools.package-data]
 ablator = ["data/*.txt"]
 "ablator.backends" = ["drivers/*.py"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+extend-exclude = ["vendor", "archive", ".claude", "wheels"]
+
+[tool.ruff.lint]
+# E/F = pyflakes+pycodestyle, I = isort, UP = pyupgrade.
+# (bugbear "B" = suivi ultérieur : cf. CHANGELOG « Non publié ».)
+select = ["E", "F", "I", "UP"]
+# Style compact assumé du codebase (argparse condensé) -> on ne bloque pas dessus :
+ignore = [
+    "E501",   # longueur de ligne gérée par le formateur
+    "E702",   # plusieurs instructions par ligne (; volontaire dans les parseurs)
+    "E741",   # noms courts (l, r) dans des boucles locales
+]
+
+[tool.ruff.format]
+quote-style = "double"

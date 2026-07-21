@@ -10,7 +10,6 @@ import pty
 import select
 import signal
 import struct
-import sys
 import termios
 import time
 

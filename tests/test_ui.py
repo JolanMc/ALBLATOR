@@ -6,11 +6,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import tempfile                                    # noqa: E402
+import tempfile  # noqa: E402
 
-from ablator import catalog, reference, report, store   # noqa: E402
-from ablator.table import pareto_front               # noqa: E402
-from ablator.ui import tui                          # noqa: E402
+from ablator import catalog, reference, report, store  # noqa: E402
+from ablator.table import pareto_front  # noqa: E402
+from ablator.ui import tui  # noqa: E402
 
 
 class TestCatalog(unittest.TestCase):

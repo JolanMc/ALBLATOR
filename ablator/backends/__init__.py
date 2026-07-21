@@ -4,9 +4,15 @@ Ajouter une 4e méthode = ajouter un module + une entrée ici (+ un env uv). Zé
 sur l'orchestrateur, le harness ou le scoring.
 """
 from .base import AblationBackend, AblationSpec
-from .obliteratus import ObliteratusBackend
-from .heretic import HereticBackend
 from .erisforge import ErisForgeBackend
+from .heretic import HereticBackend
+from .obliteratus import ObliteratusBackend
+
+__all__ = [
+    "AblationBackend", "AblationSpec",
+    "ObliteratusBackend", "HereticBackend", "ErisForgeBackend",
+    "available", "get_backend",
+]
 
 _REGISTRY = {
     ObliteratusBackend.name: ObliteratusBackend,

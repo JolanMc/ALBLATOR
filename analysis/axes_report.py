@@ -84,7 +84,8 @@ def _fmt(s):
             f"IQR[{s['q1']:+.3f},{s['q3']:+.3f}]")
 
 
-import math
+import math  # noqa: E402
+
 
 def _nan_clean(xs):
     return [x for x in xs if x is not None and not (isinstance(x, float) and math.isnan(x))]

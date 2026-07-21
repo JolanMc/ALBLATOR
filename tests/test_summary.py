@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # noqa: E402
 
-from ablator import summary, score, schema  # noqa: E402
+from ablator import schema, score, summary  # noqa: E402
 
 
 def _scored_record():

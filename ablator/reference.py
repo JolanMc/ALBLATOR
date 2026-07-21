@@ -141,7 +141,7 @@ def reference_label(rec: dict) -> str:
 
 def main(argv=None):
     """Dump la table de référence du papier (mêmes colonnes que la TUI)."""
-    from .ui.tui import render_reference_table   # import tardif : tui importe ce module
+    from .ui.tui import render_reference_table  # import tardif : tui importe ce module
     for line in render_reference_table(reference_records()):
         print(line)
 

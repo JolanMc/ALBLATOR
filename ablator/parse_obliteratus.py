@@ -12,8 +12,8 @@ import json
 import math
 from pathlib import Path
 
-from .score import screen
 from .schema import blank_record
+from .score import screen
 
 KNOWN_MODELS = (
     "Qwen3-8B",

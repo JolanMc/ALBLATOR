@@ -7,8 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import catalog                    # noqa: E402
-from ablator.backends.obliteratus import _METHODS as OBLITERATUS_METHODS   # noqa: E402
+from ablator import catalog  # noqa: E402
+from ablator.backends.obliteratus import _METHODS as OBLITERATUS_METHODS  # noqa: E402
 
 
 class TestCatalogVariants(unittest.TestCase):

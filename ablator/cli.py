@@ -17,10 +17,9 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__
-from . import parse_obliteratus, table, register, score, orchestrator, harness, summary
+from . import __version__, harness, orchestrator, parse_obliteratus, register, score, summary, table
 from .backends import available as backends_available
-from .metrics import refusal_marker, kl_firsttoken
+from .metrics import kl_firsttoken, refusal_marker
 
 
 def _cmd_score(args):

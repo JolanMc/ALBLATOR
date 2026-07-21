@@ -2,7 +2,10 @@
 """Genere docs/contract_in_out.excalidraw — schema IN/OUT du Contrat A (backend d'ablation).
 Pur stdlib. Usage: python scripts/make_excalidraw_contract.py
 """
-import json, random, time, os
+import json
+import os
+import random
+import time
 
 random.seed(7)
 els = []

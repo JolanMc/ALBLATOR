@@ -7,15 +7,22 @@ Reuses the SAME sourced data as abliteration_bench.py (UGI snapshot). Clean, min
 Run: python presentation/slides_en.py   ->  slide_*.png + slide_*.svg (16:9, PowerPoint).
 """
 from __future__ import annotations
+
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from abliteration_bench import (FAM_COLOR, load_ugi_landscape, _pareto_front,   # noqa: E402
-                                ugi_rows, method_benchmark_table)
-import matplotlib                                                                # noqa: E402
+import matplotlib  # noqa: E402
+from abliteration_bench import (  # noqa: E402
+    FAM_COLOR,
+    _pareto_front,
+    load_ugi_landscape,
+    method_benchmark_table,
+    ugi_rows,
+)
+
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt                                                  # noqa: E402
+import matplotlib.pyplot as plt  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 A10_MAX_B = 13   # fp16 inference budget on an A10 (24 GB)

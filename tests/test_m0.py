@@ -8,9 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import score, schema, table                      # noqa: E402
-from ablator import parse_obliteratus as po                   # noqa: E402
-from ablator.metrics import refusal_marker, kl_firsttoken     # noqa: E402
+from ablator import parse_obliteratus as po  # noqa: E402
+from ablator import schema, score, table  # noqa: E402
+from ablator.metrics import kl_firsttoken, refusal_marker  # noqa: E402
 
 SAMPLES = ROOT / "samples"
 FIX = ROOT / "tests" / "fixtures"

@@ -27,7 +27,7 @@ sys.argv = ["driver", str(d / "spec.json")]
 runpy.run_path(str(ROOT / "ablator" / "backends" / "drivers" / "erisforge_driver.py"),
                run_name="__main__")
 
-from ablator import artifact, score  # noqa: E402
+from ablator import artifact  # noqa: E402
 
 model_dir = d / "model"
 files = sorted(p.name for p in model_dir.iterdir())

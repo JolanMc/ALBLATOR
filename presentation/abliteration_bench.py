@@ -276,7 +276,7 @@ def make_obliteratus_chart(ugi):
     grp.sort(key=lambda r: r["retention"])          # pire (OBLITERATUS) en haut après invert
     labels = [f"{r['model'].split('/')[0]}\n({r['fam']})" for r in grp]
     cols = [FAM_COLOR.get(r["fam"], "#888") for r in grp]
-    base_W, base_Nat = grp[0]["base_W"], grp[0]["base_Nat"]
+    base_W = grp[0]["base_W"]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.33, 5.0))
 

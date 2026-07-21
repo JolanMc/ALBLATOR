@@ -7,10 +7,12 @@ interactive, clickable version). Pipeline order matches the code (orchestrator.r
 Usage: python scripts/make_architecture_png.py
 """
 import os
+
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(HERE, "presentation")

@@ -12,8 +12,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .metrics import kl_firsttoken, lm_eval_run, refusal_marker
 from .schema import blank_external
-from .metrics import refusal_marker, kl_firsttoken, lm_eval_run
 
 
 # ===========================================================================

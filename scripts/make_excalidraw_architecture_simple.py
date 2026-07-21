@@ -10,7 +10,10 @@ lets you click a box to jump to the code.
 
 Pure stdlib, reproducible (fixed seed). Usage: python scripts/make_excalidraw_architecture_simple.py
 """
-import json, random, time, os
+import json
+import os
+import random
+import time
 
 random.seed(17)
 els = []

@@ -18,7 +18,10 @@ vs abliterated (refusal coord removed -> COMPLIES).
 Pure stdlib, reproducible (fixed seed).
 Usage: python scripts/make_excalidraw_hidden_state.py
 """
-import json, random, time, os
+import json
+import os
+import random
+import time
 
 random.seed(23)
 els = []

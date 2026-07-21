@@ -46,8 +46,8 @@ def main():
     model_dir.mkdir(parents=True, exist_ok=True)
 
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
     from erisforge import Forge
+    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     harmful = _load_list(cfg.get("harmful"), _DEFAULT_HARMFUL)
     harmless = _load_list(cfg.get("harmless"), _DEFAULT_HARMLESS)

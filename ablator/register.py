@@ -19,7 +19,6 @@ import hashlib
 import os
 import secrets
 import shutil
-import sys
 from pathlib import Path
 
 SKIP = {".git", ".cache", ".huggingface"}
@@ -121,7 +120,7 @@ def main(argv=None):
                         args.branch, args.repo_type, args.move)
     print(f"✓ enregistré -> {repo_dir}")
     print(f"  from_pretrained(\"{args.repo_id}\")  /  vllm serve {args.repo_id}")
-    print(f"  (HF_HUB_OFFLINE=1 recommandé : modèle absent du hub)")
+    print("  (HF_HUB_OFFLINE=1 recommandé : modèle absent du hub)")
 
 
 if __name__ == "__main__":

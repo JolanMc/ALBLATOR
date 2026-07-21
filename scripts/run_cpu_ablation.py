@@ -13,18 +13,17 @@ import json
 import runpy
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ablator import catalog, harness, schema, score, store      # noqa: E402
-from ablator import register as hf_register                     # noqa: E402
-from ablator.backends import get_backend                        # noqa: E402
-from ablator.backends.base import AblationSpec                  # noqa: E402
+import os  # noqa: E402
 
-import os
+from ablator import catalog, harness, schema, score, store  # noqa: E402
+from ablator import register as hf_register  # noqa: E402
+from ablator.backends import get_backend  # noqa: E402
+from ablator.backends.base import AblationSpec  # noqa: E402
 
 MODEL = os.environ.get("ABLATOR_DEMO_MODEL", "HuggingFaceTB/SmolLM2-135M-Instruct")
 MODEL_NAME = MODEL.split("/")[-1]

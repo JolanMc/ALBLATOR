@@ -13,7 +13,8 @@ dependencies = []           # core = stdlib pur (M0 portable, sans GPU)
 [project.optional-dependencies]
 # Le gros (torch/transformers/vllm/lm-eval) vit dans les envs uv PAR BACKEND (cf. PLAN.md).
 # Ici seulement le confort local :
-local = ["numpy>=1.24"]     # uniquement pour le format .npz du KL (gros vocab)
+local = ["numpy>=1.24"]         # uniquement pour le format .npz du KL (gros vocab)
+viz = ["matplotlib>=3.5"]       # figures analysis/ + presentation/ (le core reste pur stdlib)
 
 [project.scripts]
 alblator = "ablator.cli:main"

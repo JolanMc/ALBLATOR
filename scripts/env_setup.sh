@@ -41,17 +41,32 @@ if [ -n "${ABLATOR_EXTRA_SECRETS:-}" ]; then
   fi
 fi
 
-# 4. Miroir interne : vérifier que le CA est présent, sinon le TLS échouera.
-if [ -n "${HF_ENDPOINT:-}" ]; then
-  echo "✔ HF_ENDPOINT=$HF_ENDPOINT (miroir interne)"
-  _ca="${REQUESTS_CA_BUNDLE:-${SSL_CERT_FILE:-}}"
-  if [ -n "$_ca" ] && [ ! -r "$_ca" ]; then
-    echo "❌ CA bundle introuvable/illisible : $_ca → SSL verify va échouer."
-  elif [ -z "$_ca" ]; then
-    echo "⚠  pas de REQUESTS_CA_BUNDLE/SSL_CERT_FILE — TLS possible seulement si CA système suffit."
-  fi
-  unset _ca
+# 4. CA bundle : GARANTIR un chemin VALIDE, sinon pip ET uv échouent en TLS
+#    ("Could not find a suitable TLS CA certificate bundle" / "No CA certificates loaded").
+#    Priorité : valeur fournie (.env) si lisible -> sinon auto-détection PORTABLE
+#    (Debian/Ubuntu, RHEL/Fedora, certifi). Le chemin RHEL /etc/ssl/certs/ca-bundle.crt
+#    n'existe PAS sous Debian/Ubuntu (là : /etc/ssl/certs/ca-certificates.crt).
+#    NB : ceci ne fait qu'assurer un bundle valide ; si le miroir interne présente une
+#    CA maison, celle-ci doit être présente dans ce bundle système (update-ca-certificates).
+[ -n "${HF_ENDPOINT:-}" ] && echo "✔ HF_ENDPOINT=$HF_ENDPOINT (miroir interne)"
+_ca="${REQUESTS_CA_BUNDLE:-${SSL_CERT_FILE:-}}"
+if [ -z "$_ca" ] || [ ! -r "$_ca" ]; then
+  [ -n "$_ca" ] && echo "⚠  CA configurée introuvable ($_ca) — auto-détection…"
+  for _cand in \
+      /etc/ssl/certs/ca-certificates.crt \
+      /etc/pki/tls/certs/ca-bundle.crt \
+      /etc/ssl/ca-bundle.pem \
+      "$(python3.12 -c 'import certifi;print(certifi.where())' 2>/dev/null)"; do
+    if [ -n "$_cand" ] && [ -r "$_cand" ]; then _ca="$_cand"; break; fi
+  done
 fi
+if [ -n "$_ca" ] && [ -r "$_ca" ]; then
+  export REQUESTS_CA_BUNDLE="$_ca" SSL_CERT_FILE="$_ca" CURL_CA_BUNDLE="$_ca"
+  echo "✔ CA bundle : $_ca"
+else
+  echo "❌ aucun CA bundle lisible trouvé → SSL verify échouera (pip/uv). Installe les certifs système."
+fi
+unset _ca _cand
 
 # 5. Index PyPI interne pour uv (heretic). uv N'utilise PAS pip.conf -> sinon il tape
 #    sur pythonhosted.org (firewall -> Connection reset). On lui repointe le miroir de pip.
@@ -68,7 +83,8 @@ if [ -z "${UV_DEFAULT_INDEX:-}${UV_INDEX_URL:-}" ]; then
   fi
   unset _idx
 fi
-export UV_NATIVE_TLS=1   # uv lit le magasin de certifs système (CA d'entreprise)
+export UV_SYSTEM_CERTS=1   # uv lit le magasin de certifs système (CA d'entreprise)
+export UV_NATIVE_TLS=1     # rétro-compat versions d'uv < 0.5 (déprécié mais inoffensif)
 
 # 6. Récap des chemins de cache (utile pour vérifier qu'on écrit sur le bon volume).
 echo "   HF_HOME=${HF_HOME:-~/.cache/huggingface (défaut)}   HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-0}"

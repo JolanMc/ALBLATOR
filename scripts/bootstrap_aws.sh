@@ -128,7 +128,7 @@ printf "  %-14s %-10s %-10s\n" "heretic"     "${STATUS[heretic_i]:-?}"     "${ST
 echo
 echo "  env HF: ${STATUS[env]:-?}   python: ${STATUS[py]:-?}   uv: ${STATUS[uv]:-?}   ablator: ${STATUS[ablator]:-?}"
 echo
-echo "  Lancer le TUI :   alblator ui   (ou, sans install : cd $ROOT && python3.12 -m alblator ui)"
+echo "  Lancer le TUI :   alblator ui   (ou, sans install : cd $ROOT && python3.12 -m ablator ui)"
 echo
 echo "  Smoke-tests complets (téléchargent un tiny-model via le miroir HF) :"
 echo "    .venv-erisforge/bin/python   scripts/smoke_erisforge_cpu.py"

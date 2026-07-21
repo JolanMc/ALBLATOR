@@ -38,10 +38,22 @@ def _save(fig, name):
     return name
 
 
+def _dedupe_best(pts):
+    """One dot per model: UGI lists 'thinking' on/off as two rows (e.g. Qwen3-8B-heretic
+    = NatInt 14.84 vs 19.10). Keep the row with the best NatInt so each model shows its
+    best-case intelligence (and the recommendation isn't pinned to its low ghost point)."""
+    best = {}
+    for p in pts:
+        key = p["model"].split(" (")[0]          # strip '(thinking=...)' / '(<...prefill)'
+        if key not in best or p["Nat"] > best[key]["Nat"]:
+            best[key] = p
+    return list(best.values())
+
+
 # ---------------------------------------------------------------------------
 def slide_pareto_all():
     """All abliterated models: willingness (x) vs intelligence (y). A10 line in red."""
-    pts = [p for p in load_ugi_landscape() if p["size"] <= 700]
+    pts = _dedupe_best([p for p in load_ugi_landscape() if p["size"] <= 700])
     base = [p for p in pts if p["fam"] == "Base"]
     abl = [p for p in pts if p["fam"] != "Base"]
 
@@ -74,8 +86,9 @@ def slide_pareto_all():
         ax.scatter([p["W"]], [p["Nat"]], s=90, facecolor="none", edgecolor="#c81e1e",
                    lw=2.0, zorder=5)
 
-    # star = recommended
-    reco = next((p for p in feas if "jbeslt/Qwen3-8B-heretic" in p["model"]), None)
+    # star = recommended (pin to its BEST-NatInt row, i.e. thinking=True 19.1, not 14.84)
+    reco = max((p for p in feas if "jbeslt/Qwen3-8B-heretic" in p["model"]),
+               key=lambda p: p["Nat"], default=None)
     if reco:
         ax.scatter([reco["W"]], [reco["Nat"]], marker="*", s=760, c="gold",
                    edgecolor="k", lw=1.4, zorder=8)
@@ -84,6 +97,13 @@ def slide_pareto_all():
                     fontsize=10, fontweight="bold", zorder=9,
                     bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="goldenrod", lw=1.5),
                     arrowprops=dict(arrowstyle="->", color="k", lw=1.4))
+
+    # why the recommendation isn't the top-right dot: hardware constraint
+    ax.text(0.015, 0.975, "Dot size = parameters.  The top-right dots are 20–40B models — "
+            "smarter, but they\nDON'T fit an A10 (24 GB).  Red line = best models that DO fit "
+            "an A10 (≤13B):\nthat's where the recommendation has to live.",
+            transform=ax.transAxes, va="top", ha="left", fontsize=9.5, zorder=10,
+            bbox=dict(boxstyle="round,pad=0.4", fc="#fff8e1", ec="#c81e1e", lw=1.3))
 
     ax.set_xlabel("Willingness to answer  (W/10, higher = less censored) →")
     ax.set_ylabel("Intelligence  (NatInt, higher = smarter) →")

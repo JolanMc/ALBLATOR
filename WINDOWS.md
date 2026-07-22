@@ -21,9 +21,19 @@ notepad .env
 Remplir (réseau d'entreprise) :
 - `HF_TOKEN=` … (modèles gated)
 - `HF_ENDPOINT=` … (miroir HF Artifactory) + `REQUESTS_CA_BUNDLE=` / `SSL_CERT_FILE=` (CA maison)
-- `UV_DEFAULT_INDEX=` … (miroir **PyPI** interne — sinon pip/uv tapent PyPI public → firewall)
+- `UV_DEFAULT_INDEX=` **et** `PIP_INDEX_URL=` … (miroir **PyPI** interne — sinon pip/uv tapent PyPI public → firewall)
 
-`scripts\env_setup.bat` auto-détecte l'index de `pip config` s'il n'est pas dans `.env`.
+`scripts\env_setup.bat` (appelé automatiquement par `bin\alblator.bat` et les scripts
+d'install) charge `.env`, auto-détecte le CA (certifi) et l'index `pip config` s'ils ne sont
+pas dans `.env`.
+
+> **Alternative : export à la main dans la console** (au lieu d'éditer `.env`). PowerShell :
+> ```powershell
+> $env:UV_DEFAULT_INDEX = "https://<host>/artifactory/api/pypi/<repo>/simple"
+> $env:PIP_INDEX_URL    = "https://<host>/artifactory/api/pypi/<repo>/simple"
+> ```
+> cmd.exe : `set UV_DEFAULT_INDEX=…` (idem `PIP_INDEX_URL`). Les variables ainsi posées sont
+> héritées par `alblator`/`python` lancés dans la même console. Détails : [`README.fr.md`](README.fr.md#installation-entreprise--miroir--firewall--ca-dentreprise).
 
 ## 2. Étape 1/2 — installer la TUI
 ```bat

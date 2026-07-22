@@ -26,17 +26,28 @@ if defined HF_TOKEN (
   set "HUGGING_FACE_HUB_TOKEN=%HF_TOKEN%"
   echo [OK] HF_TOKEN present
 ) else (
-  echo [X] HF_TOKEN vide -- modeles gated ^(Qwen3-8B, Ministral-8B^) echoueront a l'auth.
+  echo [i] HF_TOKEN absent -- OK sauf modeles gated ^(Qwen3-8B, Ministral-8B^) : cp .env.example .env.
 )
 
-rem --- 3. Miroir HF interne + CA d'entreprise --------------------------------
-if not defined HF_ENDPOINT goto :_es_ca_done
-echo [OK] HF_ENDPOINT=%HF_ENDPOINT% ^(miroir interne^)
+rem --- 3. CA bundle : GARANTIR un chemin valide (sinon pip/uv echouent en TLS) --
+rem     Priorite : valeur .env si lisible -> sinon certifi (source CA usuelle Windows).
+if defined HF_ENDPOINT echo [OK] HF_ENDPOINT=%HF_ENDPOINT% ^(miroir interne^)
 set "_ES_CA=%REQUESTS_CA_BUNDLE%"
 if not defined _ES_CA set "_ES_CA=%SSL_CERT_FILE%"
-if not defined _ES_CA goto :_es_ca_done
-if not exist "%_ES_CA%" echo [X] CA bundle introuvable : %_ES_CA% -- SSL verify va echouer.
-:_es_ca_done
+if defined _ES_CA if exist "%_ES_CA%" goto :_es_ca_ok
+if defined _ES_CA echo [!] CA configuree introuvable ^(%_ES_CA%^) -- auto-detection...
+set "_ES_CA="
+for /f "delims=" %%i in ('py -3.12 -c "import certifi;print(certifi.where())" 2^>nul') do set "_ES_CA=%%i"
+if not defined _ES_CA for /f "delims=" %%i in ('python -c "import certifi;print(certifi.where())" 2^>nul') do set "_ES_CA=%%i"
+:_es_ca_ok
+if defined _ES_CA if exist "%_ES_CA%" (
+  set "REQUESTS_CA_BUNDLE=%_ES_CA%"
+  set "SSL_CERT_FILE=%_ES_CA%"
+  set "CURL_CA_BUNDLE=%_ES_CA%"
+  echo [OK] CA bundle : %_ES_CA%
+) else (
+  echo [!] aucun CA bundle detecte -- si le TLS echoue, renseigne REQUESTS_CA_BUNDLE dans .env.
+)
 
 rem --- 4. Index PyPI interne pour uv (heretic) ET pip ------------------------
 rem uv ignore pip.conf : sans index il tape pythonhosted.org (firewall -> reset).
@@ -53,11 +64,16 @@ set "PIP_INDEX_URL=%_ES_IDX%"
 echo [OK] uv/pip -^> miroir interne : %_ES_IDX%
 goto :_es_idx_done
 :_es_idx_none
-echo [!] aucun index PyPI interne detecte -- uv/pip iront sur PyPI public ^(firewall probable^).
-echo     Renseigne UV_DEFAULT_INDEX dans .env ^(URL du miroir Artifactory PyPI^).
+if defined HF_ENDPOINT (
+  echo [!] miroir HF configure mais aucun index PyPI interne -- torch echouera derriere firewall.
+  echo     Renseigne UV_DEFAULT_INDEX / PIP_INDEX_URL dans .env ^(miroir Artifactory PyPI^).
+) else (
+  echo [i] PyPI public ^(machine perso^). Pour un miroir interne : UV_DEFAULT_INDEX dans .env.
+)
 :_es_idx_done
 
 rem uv lit le magasin de certificats systeme (CA d'entreprise) au lieu de son bundle.
+set "UV_SYSTEM_CERTS=1"
 set "UV_NATIVE_TLS=1"
 
 echo    HF_HOME=%HF_HOME%   HF_HUB_OFFLINE=%HF_HUB_OFFLINE%

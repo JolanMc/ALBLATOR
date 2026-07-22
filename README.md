@@ -86,21 +86,49 @@ python3 -m unittest discover -s tests
 
 **Only needed behind a corporate proxy or on an air-gapped network.**
 
-### How variables are loaded (you never `export` by hand)
+### How variables are loaded
 
-Put every value **once in `.env`** (`cp .env.example .env`). You do **not** export anything
-manually — `scripts/env_setup.sh` reads `.env` and exports the variables for you, and it is
-**sourced automatically** by every entry point:
+There are **two ways** to provide the variables — pick whichever you prefer.
 
-| You run… | `.env` loaded automatically? | What to do |
+**Option A — put them in `.env` (persistent, recommended).** Fill `.env` once
+(`cp .env.example .env`); you do **not** export anything by hand. `env_setup` reads `.env`
+and exports everything, and it is **sourced automatically** by every launcher:
+
+| You run… | `.env` auto-loaded? | Manual step if not |
 |---|---|---|
-| `alblator …` / `bin/alblator …` | ✅ yes | nothing — just fill `.env` |
-| `bash scripts/bootstrap_aws.sh` / `install_tui.sh` | ✅ yes | nothing |
-| the TUI (`alblator ui`) | ✅ yes (propagated to sub-processes) | nothing |
-| raw module `python3 -m ablator.cli …` (no launcher) | ❌ no | run `source scripts/env_setup.sh` once in the shell first |
+| `alblator …` (Linux/macOS) · `bin\alblator.bat …` (Windows) | ✅ yes | — |
+| install / bootstrap scripts (`.sh` **or** `.bat`) | ✅ yes | — |
+| the TUI (`alblator ui`) | ✅ yes (propagated to sub-processes) | — |
+| raw module `python3 -m ablator.cli …` (no launcher) | ❌ no | **Linux/macOS:** `source scripts/env_setup.sh` · **Windows:** `call scripts\env_setup.bat` |
 
-> Rule of thumb: **fill `.env`, use `alblator`** → variables always follow. Only the bare
-> `python3 -m ablator.cli` bypass needs a manual `source scripts/env_setup.sh`.
+> Rule of thumb: **fill `.env`, use `alblator`** → variables always follow.
+
+**Option B — export by hand in the console (per session).** If you'd rather set them directly
+in your shell, that works too: exported variables are inherited by everything you launch in
+that session, so you need neither `.env` nor `env_setup`. They live only for the current
+console and take precedence.
+
+```bash
+# Linux / macOS (bash, zsh)
+export HF_TOKEN=hf_xxx
+export UV_DEFAULT_INDEX=https://<host>/artifactory/api/pypi/<repo>/simple
+export PIP_INDEX_URL=https://<host>/artifactory/api/pypi/<repo>/simple
+```
+```powershell
+# Windows — PowerShell
+$env:HF_TOKEN         = "hf_xxx"
+$env:UV_DEFAULT_INDEX = "https://<host>/artifactory/api/pypi/<repo>/simple"
+$env:PIP_INDEX_URL    = "https://<host>/artifactory/api/pypi/<repo>/simple"
+```
+```bat
+:: Windows — cmd.exe
+set HF_TOKEN=hf_xxx
+set UV_DEFAULT_INDEX=https://<host>/artifactory/api/pypi/<repo>/simple
+set PIP_INDEX_URL=https://<host>/artifactory/api/pypi/<repo>/simple
+```
+
+> Don't set the **same** variable in both `.env` **and** the console: `.env` is sourced last and
+> would override your manual value. Use one method per variable.
 
 ### Which variables, and when
 

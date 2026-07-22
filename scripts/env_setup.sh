@@ -88,7 +88,7 @@ if [ -z "${UV_DEFAULT_INDEX:-}${UV_INDEX_URL:-}" ]; then
   unset _idx
 fi
 export UV_SYSTEM_CERTS=1   # uv lit le magasin de certifs système (CA d'entreprise)
-export UV_NATIVE_TLS=1     # rétro-compat versions d'uv < 0.5 (déprécié mais inoffensif)
+# (UV_NATIVE_TLS retiré : déprécié depuis uv 0.5 ; UV_SYSTEM_CERTS le remplace.)
 
 # 6. Récap des chemins de cache (utile pour vérifier qu'on écrit sur le bon volume).
 echo "   HF_HOME=${HF_HOME:-~/.cache/huggingface (défaut)}   HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-0}"

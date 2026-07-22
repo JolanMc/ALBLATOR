@@ -23,12 +23,16 @@ case "$method" in
     bash "$ROOT/scripts/reinstall_envs.sh" "$method"
     ;;
   heretic)
+    # uv est souvent déjà installé mais hors PATH d'un shell non-interactif (~/.local/bin,
+    # ~/.cargo/bin). On élargit le PATH AVANT de conclure à son absence -> évite un
+    # re-téléchargement astral (qui échouerait derrière un firewall d'entreprise).
+    export PATH="$HOME/.local/bin:$HOME/.cargo/bin:${UV_INSTALL_DIR:-$HOME/.local/bin}:$PATH"
     command -v uv >/dev/null 2>&1 || {
-      echo "→ uv absent, install (astral)…"
+      echo "→ uv introuvable sur le PATH, tentative d'install (astral)…"
       curl -LsSf https://astral.sh/uv/install.sh 2>/dev/null | sh >/dev/null 2>&1 || true
       export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
     }
-    command -v uv >/dev/null 2>&1 || { echo "❌ uv indisponible (installe-le via le canal interne)"; exit 1; }
+    command -v uv >/dev/null 2>&1 || { echo "❌ uv indisponible (installe-le via le canal interne, puis relance)"; exit 1; }
     uv sync --project "$ROOT/envs/heretic"
     ln -sfn "$ROOT/envs/heretic/.venv" "$ROOT/.venv-heretic"
     echo "✔ .venv-heretic -> envs/heretic/.venv"

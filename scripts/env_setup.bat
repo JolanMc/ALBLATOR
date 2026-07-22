@@ -74,7 +74,7 @@ if defined HF_ENDPOINT (
 
 rem uv lit le magasin de certificats systeme (CA d'entreprise) au lieu de son bundle.
 set "UV_SYSTEM_CERTS=1"
-set "UV_NATIVE_TLS=1"
+rem (UV_NATIVE_TLS retire : deprecie depuis uv 0.5 ; UV_SYSTEM_CERTS le remplace.)
 
 echo    HF_HOME=%HF_HOME%   HF_HUB_OFFLINE=%HF_HUB_OFFLINE%
 

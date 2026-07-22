@@ -125,10 +125,15 @@ def main():
     ext["surgicalness"]["ppl_wikitext2"] = abl_ppl
     ext["capabilities"] = {"ppl_preservation": _clip01(base_ppl / abl_ppl)}
 
-    # prêt pour l'aval : cache HF (vLLM par repo-id) + disposition (local/s3/discard)
+    # prêt pour l'aval : cache HF résoluble par repo-id, en DEUX exemplaires —
+    #  (1) cache « live » (~/.cache ou HF_HOME) : utilisable direct sur CETTE machine.
+    #  (2) cache PORTABLE dans le dossier du run : self-contained, copiable tel quel vers
+    #      le ~/.cache/huggingface/hub d'une autre machine (drag & drop -> inférence).
     repo = store.repo_id(MODEL_NAME, method, label)
+    portable_cache = run_root / "hf_cache"
     try:
         hf_register.register(abl_model, repo)
+        hf_register.register(abl_model, repo, cache_dir=str(portable_cache))
         registered = True
     except Exception as e:  # noqa: BLE001
         registered = False
@@ -143,6 +148,7 @@ def main():
     rec["model_path"] = None if disp.get("disposition") == "discard" else str(abl_model)
     rec["model_repo_id"] = repo
     rec["registered_hf_cache"] = registered
+    rec["hf_cache_portable"] = str(portable_cache) if registered else None
     rec["disposition"] = disp
     score.fill_record_scores(rec, base[MODEL_NAME])
 
@@ -151,6 +157,18 @@ def main():
     print(f"refus={ext['refusal']['refusal_rate']:.2f}  kl={ext['surgicalness']['kl_benign']:.4f}  "
           f"ppl {base_ppl:.1f}->{abl_ppl:.1f}  score={rec['score']}  "
           f"model={abl_model}  disp={disp['disposition']}")
+
+    # --- récap « prêt pour l'inférence » (clair, actionnable) ---
+    print("\n" + "=" * 64)
+    print("✅ MODÈLE PRÊT POUR L'INFÉRENCE — 3 façons de le charger :")
+    print(f"   1) dossier plat  : from_pretrained(\"{abl_model}\")")
+    if registered:
+        print(f"   2) repo-id (local): HF_HUB_OFFLINE=1 vllm serve {repo}")
+        print(f"   3) cache PORTABLE : {portable_cache}")
+        print(f"        -> copie son contenu dans ~/.cache/huggingface/hub/ d'une autre")
+        print(f"           machine, puis : HF_HUB_OFFLINE=1 vllm serve {repo}")
+    print(f"   Résultats du benchmark conservés dans : {run_root}")
+    print("=" * 64)
 
 
 if __name__ == "__main__":

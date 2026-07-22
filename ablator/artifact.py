@@ -118,8 +118,14 @@ def run_contract(model_dir, repo_id, base_dir=None, do_register=True,
 
     prod = {"loads_in_vllm": None, "nan_inf": val["nan_inf"], "tok_per_s": None}
     registered = None
+    registered_portable = None
     if val["ok"] and do_register:
+        # (1) cache HF « live » (~/.cache ou HF_HOME) -> repo-id résoluble sur CETTE machine.
         registered = str(hf_register.register(model_dir, repo_id))
+        # (2) cache HF PORTABLE dans le dossier du run (à côté du modèle) -> self-contained,
+        #     copiable tel quel vers le ~/.cache/huggingface/hub d'une autre machine.
+        portable = Path(model_dir).parent / "hf_cache"
+        registered_portable = str(hf_register.register(model_dir, repo_id, cache_dir=str(portable)))
     if val["ok"] and do_smoke:
         smoke = smoke_test_vllm(repo_id)
         prod["loads_in_vllm"] = smoke["loads_in_vllm"]
@@ -132,5 +138,6 @@ def run_contract(model_dir, repo_id, base_dir=None, do_register=True,
         "normalize": norm,
         "validate": val,
         "registered": registered,
+        "registered_portable": registered_portable,
         "prod": prod,
     }

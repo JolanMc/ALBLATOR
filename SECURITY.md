@@ -14,7 +14,7 @@ dans le respect de la loi et du périmètre défini par l'organisation.
 
 **Ne pas ouvrir d'issue publique** pour une faille de sécurité.
 
-1. Contacter l'équipe mainteneuse par le canal sécurité interne (voir CODEOWNERS).
+1. Contacter le mainteneur : **jolan.mocanu@ipsa.fr** (ou le canal sécurité interne).
 2. Fournir : version/commit, description, impact, étapes de reproduction.
 3. Délai de première réponse visé : **5 jours ouvrés**.
 

@@ -84,23 +84,54 @@ python3 -m unittest discover -s tests
 
 ## Enterprise setup — mirror / firewall / corporate CA
 
-**Only needed behind a corporate proxy or on an air-gapped network.** Everything is driven
-by `.env` (`cp .env.example .env`); `scripts/env_setup.sh` is sourced automatically by the
-launchers and the bootstrap scripts.
+**Only needed behind a corporate proxy or on an air-gapped network.**
 
-**1. Point package/model resolution at your internal mirror** — set in `.env`:
+### How variables are loaded (you never `export` by hand)
 
-| Need | Variable(s) | Example |
+Put every value **once in `.env`** (`cp .env.example .env`). You do **not** export anything
+manually — `scripts/env_setup.sh` reads `.env` and exports the variables for you, and it is
+**sourced automatically** by every entry point:
+
+| You run… | `.env` loaded automatically? | What to do |
 |---|---|---|
-| Hugging Face mirror (Artifactory) | `HF_ENDPOINT` | `https://<host>/artifactory/api/huggingfaceml/<repo>` |
-| Internal PyPI index (for `torch`, …) | `UV_DEFAULT_INDEX` **and** `PIP_INDEX_URL` | `https://<host>/artifactory/api/pypi/<repo>/simple` |
-| HF authentication | `HF_TOKEN` | `hf_…` |
+| `alblator …` / `bin/alblator …` | ✅ yes | nothing — just fill `.env` |
+| `bash scripts/bootstrap_aws.sh` / `install_tui.sh` | ✅ yes | nothing |
+| the TUI (`alblator ui`) | ✅ yes (propagated to sub-processes) | nothing |
+| raw module `python3 -m ablator.cli …` (no launcher) | ❌ no | run `source scripts/env_setup.sh` once in the shell first |
 
-> `torch` is **not** vendored (too large) → it is pulled from the PyPI index. Behind a
-> firewall you **must** set `UV_DEFAULT_INDEX` / `PIP_INDEX_URL`, otherwise pip/uv hit
-> public PyPI and fail (connection reset).
+> Rule of thumb: **fill `.env`, use `alblator`** → variables always follow. Only the bare
+> `python3 -m ablator.cli` bypass needs a manual `source scripts/env_setup.sh`.
 
-**2. Corporate TLS / CA** — handled automatically, override only if needed:
+### Which variables, and when
+
+Fill the **`🏢 ENTERPRISE / FIREWALL`** block of `.env`:
+
+| Variable | Required when | Example |
+|---|---|---|
+| `HF_TOKEN` | always, for **gated** models (Qwen3-8B…) | `hf_…` |
+| `HF_ENDPOINT` | HF goes through an internal mirror | `https://<host>/artifactory/api/huggingfaceml/<repo>` |
+| `UV_DEFAULT_INDEX` **and** `PIP_INDEX_URL` | **mandatory behind a firewall** (for `torch`, …) | `https://<host>/artifactory/api/pypi/<repo>/simple` |
+| `REQUESTS_CA_BUNDLE` **and** `SSL_CERT_FILE` | only if TLS still fails (corporate CA missing from system store) | `/path/to/corp-ca.crt` |
+| `HF_HOME` | to store the ~190 GB of weights off the root disk | `/data/hf` |
+
+Ready-to-paste enterprise `.env` (fill the `<…>`):
+
+```bash
+HF_TOKEN=<hf_token>
+HF_ENDPOINT=https://<host>/artifactory/api/huggingfaceml/<repo>
+UV_DEFAULT_INDEX=https://<host>/artifactory/api/pypi/<repo>/simple
+PIP_INDEX_URL=https://<host>/artifactory/api/pypi/<repo>/simple
+# only if TLS verify fails after auto-detection:
+# REQUESTS_CA_BUNDLE=/path/to/corp-ca.crt
+# SSL_CERT_FILE=/path/to/corp-ca.crt
+```
+
+> **Why the PyPI index is mandatory:** `torch` is **not** vendored (too large) → it is pulled
+> from the PyPI index. Behind a firewall you **must** set `UV_DEFAULT_INDEX` **and**
+> `PIP_INDEX_URL` (pip and uv read different configs), otherwise both hit public PyPI and fail
+> (connection reset).
+
+**Corporate TLS / CA** — handled automatically, override only if needed:
 
 - `env_setup.sh` **auto-detects a valid system CA bundle** (Debian/Ubuntu
   `ca-certificates.crt`, RHEL/Fedora `ca-bundle.crt`, or `certifi`). If your corporate CA
@@ -112,7 +143,7 @@ launchers and the bootstrap scripts.
   SSL_CERT_FILE=/path/to/corp-ca.crt
   ```
 
-**3. Air-gapped notes:**
+**Air-gapped notes:**
 
 - **OBLITERATUS** ships as a **local wheel** (`wheels/…`), resolved via `--find-links` — no
   PyPI needed for it. **ErisForge** comes from PyPI/your mirror.

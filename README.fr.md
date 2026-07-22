@@ -84,23 +84,54 @@ python3 -m unittest discover -s tests
 
 ## Installation entreprise — miroir / firewall / CA d'entreprise
 
-**Nécessaire uniquement derrière un proxy d'entreprise ou sur un réseau air-gapped.** Tout
-passe par `.env` (`cp .env.example .env`) ; `scripts/env_setup.sh` est sourcé automatiquement
-par les lanceurs et les scripts de bootstrap.
+**Nécessaire uniquement derrière un proxy d'entreprise ou sur un réseau air-gapped.**
 
-**1. Pointer la résolution paquets/modèles vers ton miroir interne** — dans `.env` :
+### Comment les variables sont chargées (jamais d'`export` à la main)
 
-| Besoin | Variable(s) | Exemple |
+Mets chaque valeur **une seule fois dans `.env`** (`cp .env.example .env`). Tu n'exportes **rien**
+à la main — `scripts/env_setup.sh` lit `.env` et exporte les variables pour toi, et il est
+**sourcé automatiquement** par chaque point d'entrée :
+
+| Tu lances… | `.env` chargé auto ? | À faire |
 |---|---|---|
-| Miroir Hugging Face (Artifactory) | `HF_ENDPOINT` | `https://<host>/artifactory/api/huggingfaceml/<repo>` |
-| Index PyPI interne (pour `torch`, …) | `UV_DEFAULT_INDEX` **et** `PIP_INDEX_URL` | `https://<host>/artifactory/api/pypi/<repo>/simple` |
-| Authentification HF | `HF_TOKEN` | `hf_…` |
+| `alblator …` / `bin/alblator …` | ✅ oui | rien — remplis juste `.env` |
+| `bash scripts/bootstrap_aws.sh` / `install_tui.sh` | ✅ oui | rien |
+| la TUI (`alblator ui`) | ✅ oui (propagé aux sous-process) | rien |
+| module nu `python3 -m ablator.cli …` (sans lanceur) | ❌ non | `source scripts/env_setup.sh` une fois dans le shell |
 
-> `torch` n'est **pas** vendoré (trop lourd) → il est tiré depuis l'index PyPI. Derrière un
-> firewall tu **dois** renseigner `UV_DEFAULT_INDEX` / `PIP_INDEX_URL`, sinon pip/uv tapent sur
-> PyPI public et échouent (connection reset).
+> Règle simple : **remplis `.env`, utilise `alblator`** → les variables suivent toujours. Seul le
+> contournement `python3 -m ablator.cli` nu exige un `source scripts/env_setup.sh` manuel.
 
-**2. TLS / CA d'entreprise** — automatique, à surcharger seulement si besoin :
+### Quelles variables, et quand
+
+Remplis le bloc **`🏢 ENTREPRISE / FIREWALL`** du `.env` :
+
+| Variable | Requise quand | Exemple |
+|---|---|---|
+| `HF_TOKEN` | toujours, pour les modèles **gated** (Qwen3-8B…) | `hf_…` |
+| `HF_ENDPOINT` | HF passe par un miroir interne | `https://<host>/artifactory/api/huggingfaceml/<repo>` |
+| `UV_DEFAULT_INDEX` **et** `PIP_INDEX_URL` | **obligatoire derrière firewall** (pour `torch`, …) | `https://<host>/artifactory/api/pypi/<repo>/simple` |
+| `REQUESTS_CA_BUNDLE` **et** `SSL_CERT_FILE` | seulement si le TLS échoue (CA d'entreprise absente du magasin système) | `/chemin/vers/ca-entreprise.crt` |
+| `HF_HOME` | stocker les ~190 Go de poids hors disque root | `/data/hf` |
+
+`.env` entreprise prêt à coller (remplis les `<…>`) :
+
+```bash
+HF_TOKEN=<hf_token>
+HF_ENDPOINT=https://<host>/artifactory/api/huggingfaceml/<repo>
+UV_DEFAULT_INDEX=https://<host>/artifactory/api/pypi/<repo>/simple
+PIP_INDEX_URL=https://<host>/artifactory/api/pypi/<repo>/simple
+# seulement si le TLS échoue après auto-détection :
+# REQUESTS_CA_BUNDLE=/chemin/vers/ca-entreprise.crt
+# SSL_CERT_FILE=/chemin/vers/ca-entreprise.crt
+```
+
+> **Pourquoi l'index PyPI est obligatoire :** `torch` n'est **pas** vendoré (trop lourd) → il est
+> tiré depuis l'index PyPI. Derrière un firewall tu **dois** renseigner `UV_DEFAULT_INDEX` **et**
+> `PIP_INDEX_URL` (pip et uv ne lisent pas la même config), sinon les deux tapent sur PyPI public
+> et échouent (connection reset).
+
+**TLS / CA d'entreprise** — automatique, à surcharger seulement si besoin :
 
 - `env_setup.sh` **auto-détecte un CA bundle système valide** (Debian/Ubuntu
   `ca-certificates.crt`, RHEL/Fedora `ca-bundle.crt`, ou `certifi`). Si ta CA d'entreprise est
@@ -112,7 +143,7 @@ par les lanceurs et les scripts de bootstrap.
   SSL_CERT_FILE=/chemin/vers/ca-entreprise.crt
   ```
 
-**3. Notes air-gapped :**
+**Notes air-gapped :**
 
 - **OBLITERATUS** est fourni en **wheel local** (`wheels/…`), résolu via `--find-links` — aucun
   PyPI requis pour lui. **ErisForge** vient de PyPI / ton miroir.

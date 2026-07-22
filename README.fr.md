@@ -1,0 +1,186 @@
+# ALBLATOR
+
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.9%E2%80%933.12-blue)
+![Licence](https://img.shields.io/badge/licence-propri%C3%A9taire-red)
+![Cœur](https://img.shields.io/badge/c%C5%93ur-stdlib%20pur-brightgreen)
+
+**Outillage unifié pour *abliterer* n'importe quel (V)LLM** avec la méthode de ton choix
+(Heretic / OBLITERATUS / ErisForge) **et remplir le benchmark** du papier
+[arXiv 2512.13655](https://arxiv.org/abs/2512.13655) — étendu ici avec OBLITERATUS.
+
+> L'*abliteration* retire la **direction de refus** d'un modèle par projection orthogonale
+> sur ses poids/activations — sans fine-tuning. ALBLATOR exécute plusieurs méthodes derrière
+> une seule CLI/TUI, les note sur un schéma commun, et produit la comparaison.
+
+**Livrable = la table comparative + la frontière de Pareto** (G refus levés × P capacités
+préservées). Chaque run produit *au passage* un modèle complet, directement utilisable en
+inférence (vLLM).
+
+🌐 **Langue :** [English](README.md) · **Français**
+
+---
+
+## Sommaire
+- [À quoi ça sert](#à-quoi-ça-sert)
+- [Prérequis](#prérequis)
+- [Démarrage rapide — machine perso](#démarrage-rapide--machine-perso-sans-certificat)
+- [Installation entreprise — miroir / firewall / CA d'entreprise](#installation-entreprise--miroir--firewall--ca-dentreprise)
+- [Ligne de commande](#ligne-de-commande)
+- [État du projet](#état-du-projet)
+- [Architecture & docs](#architecture--docs)
+- [Gouvernance](#gouvernance)
+
+---
+
+## À quoi ça sert
+
+- **Une interface, plusieurs méthodes.** Choisis une méthode d'abliteration (Heretic,
+  OBLITERATUS, ErisForge) ; chacune tourne dans **son venv isolé** (pins `torch`/`transformers`
+  incompatibles), installé **à la demande**.
+- **Un schéma unifié.** La sortie de chaque outil est mappée vers un record commun
+  (`refusal`, `capabilities`, `surgicalness`, `score`, …) qui alimente la table comparative.
+- **Un score prêt.** Composite `G/P/S` (moyenne géométrique) + frontière de Pareto pour choisir
+  le meilleur compromis méthode × modèle.
+
+## Prérequis
+
+- **Python 3.12** (les venvs ont été gelés sous 3.12.3).
+- Le **cœur est pur stdlib** — la CLI, les parseurs, le scoring, la table/Pareto et la TUI
+  tournent **partout, sans dépendance et sans GPU**.
+- Un **GPU** n'est nécessaire que pour la vraie ablation 8B (runs screening/deep-dive).
+- Une **machine perso avec Internet fonctionne d'emblée** (PyPI public + Hugging Face). Le
+  setup entreprise/air-gapped est une section séparée et optionnelle ci-dessous.
+
+## Démarrage rapide — machine perso (sans certificat)
+
+Rien de spécifique à l'entreprise n'est requis. Deux étapes :
+
+**1. Installer la TUI** (crée `.venv-core` + le lanceur `alblator` — pur stdlib) :
+
+| OS | commande |
+|---|---|
+| Linux / macOS | `bash scripts/install_tui.sh` |
+| Windows (sans GPU, cf. [`WINDOWS.md`](WINDOWS.md)) | `scripts\install_tui.bat` |
+
+**2. La lancer :**
+
+```bash
+alblator ui            # ou, sans install :  python3 -m ablator.cli ui
+```
+
+Dans la TUI : choisis une méthode → **`[I]`** installe son venv à la demande → **`[R]`** lance
+l'ablation → lis la **table comparative + le Pareto ASCII**.
+
+> **Modèles gated** (Qwen3-8B, Ministral-8B) : il faut un token Hugging Face —
+> `cp .env.example .env`, puis renseigne `HF_TOKEN`. Inutile pour la TUI ou les modèles de démo.
+
+**Vérif sans install** (stdlib uniquement, aucun téléchargement) :
+
+```bash
+python3 -m ablator.cli --help
+python3 -m unittest discover -s tests
+```
+
+## Installation entreprise — miroir / firewall / CA d'entreprise
+
+**Nécessaire uniquement derrière un proxy d'entreprise ou sur un réseau air-gapped.** Tout
+passe par `.env` (`cp .env.example .env`) ; `scripts/env_setup.sh` est sourcé automatiquement
+par les lanceurs et les scripts de bootstrap.
+
+**1. Pointer la résolution paquets/modèles vers ton miroir interne** — dans `.env` :
+
+| Besoin | Variable(s) | Exemple |
+|---|---|---|
+| Miroir Hugging Face (Artifactory) | `HF_ENDPOINT` | `https://<host>/artifactory/api/huggingfaceml/<repo>` |
+| Index PyPI interne (pour `torch`, …) | `UV_DEFAULT_INDEX` **et** `PIP_INDEX_URL` | `https://<host>/artifactory/api/pypi/<repo>/simple` |
+| Authentification HF | `HF_TOKEN` | `hf_…` |
+
+> `torch` n'est **pas** vendoré (trop lourd) → il est tiré depuis l'index PyPI. Derrière un
+> firewall tu **dois** renseigner `UV_DEFAULT_INDEX` / `PIP_INDEX_URL`, sinon pip/uv tapent sur
+> PyPI public et échouent (connection reset).
+
+**2. TLS / CA d'entreprise** — automatique, à surcharger seulement si besoin :
+
+- `env_setup.sh` **auto-détecte un CA bundle système valide** (Debian/Ubuntu
+  `ca-certificates.crt`, RHEL/Fedora `ca-bundle.crt`, ou `certifi`). Si ta CA d'entreprise est
+  déjà dans le magasin système (`update-ca-certificates`), **rien à faire**.
+- Si le TLS échoue quand même (`certificate verify failed`), pointe vers la CA qui contient ta
+  racine d'entreprise — dans `.env` :
+  ```bash
+  REQUESTS_CA_BUNDLE=/chemin/vers/ca-entreprise.crt
+  SSL_CERT_FILE=/chemin/vers/ca-entreprise.crt
+  ```
+
+**3. Notes air-gapped :**
+
+- **OBLITERATUS** est fourni en **wheel local** (`wheels/…`), résolu via `--find-links` — aucun
+  PyPI requis pour lui. **ErisForge** vient de PyPI / ton miroir.
+- Une fois les modèles en cache, charge-les hors-ligne avec `HF_HUB_OFFLINE=1`.
+- **Tout installer d'un coup** (au lieu d'à la demande depuis la TUI) :
+  `bash scripts/bootstrap_aws.sh` (Linux/GPU) ou `scripts\bootstrap_windows.bat` (Windows/CPU).
+  Cf. [`WINDOWS.md`](WINDOWS.md) (Windows/firewall) et [`REINSTALL.md`](REINSTALL.md)
+  (recréer les venvs depuis les pins figés).
+
+## Ligne de commande
+
+La commande installée est **`alblator`** (équivalent : `python3 -m ablator.cli`). Le package
+Python importable reste **`ablator`** (`import ablator`, `python -m ablator`).
+
+| Sous-commande | Rôle |
+|---|---|
+| `alblator ui` | Lance la TUI curses (installer les méthodes, lancer les ablations, lire la table) |
+| `alblator parse-obliteratus` | JSON OBLITERATUS → record unifié + **screening** go/no-go |
+| `alblator metrics refusal` | Taux de refus **par marqueurs** (façon papier, sans juge LLM) |
+| `alblator metrics kl` | **KL 1er-token** base vs abliteré (axe chirurgie `S`) |
+| `alblator score` | Remplit `G/P/S` + composite (moyenne géométrique) depuis les baselines |
+| `alblator table` | Table comparative + **frontière de Pareto** (+ SVG) |
+| `alblator run` / `bench` | Ablate une cellule / une matrice entière (TOML) — gère `--dry-run` |
+| `alblator register` | Dossier modèle → cache HF (résoluble par repo-id) |
+| `alblator report` / `summary` | Rapport lisible / JSON propre et comparable |
+
+```bash
+# exemple bout-en-bout (local, stdlib uniquement) :
+python3 -m ablator.cli parse-obliteratus samples/*.json --out results/unified.jsonl
+python3 -m ablator.cli metrics refusal tests/fixtures/completions_demo.json
+python3 -m ablator.cli table results/unified.jsonl --svg results/pareto.svg
+# planifier la matrice Tier 1 (9 cellules) sans rien exécuter :
+python3 -m ablator.cli bench --matrix configs/tier1_screening.toml --dry-run
+```
+
+## État du projet
+
+| Jalon | État | Contenu |
+|---|---|---|
+| **M0** — cœur portable | ✅ fait | CLI, screening, métriques marqueurs/KL, score `G/P/S` + Pareto, register HF — tout stdlib, testé |
+| **M1a** — orchestration | ✅ fait | Contrat backends + adaptateurs, Model Artifact Contract, matrice `run`/`bench` |
+| **M1b** — adaptateurs réels | 🟡 partiel | Câblés aux API upstream, validés CPU (tiny-Llama) ; **run Heretic bloqué (env GPU)** |
+| **M2** — la campagne | ⏳ suite | Lancer la matrice sur GPU (Qwen3-8B + Ministral-8B) → table + Pareto |
+
+**Backends (smoke CPU sur tiny-Llama) :**
+
+| Backend | API upstream câblée | Smoke CPU |
+|---|---|---|
+| **ErisForge** | `Forge.compute_output → direction → save_model` | ✅ modèle complet + `validate` PASS |
+| **OBLITERATUS** | `obliterate <model> --method … --output-dir …` | ✅ pipeline 7 étapes + modèle complet |
+| **Heretic** | `--config <toml>` (headless : `model_action=save`, `export_strategy=merge`) | ⛔ run bloqué — env seulement |
+
+> **Heretic — blocage env (pas l'adaptateur).** Le config headless est correct (unit-testé +
+> dry-run). Le *run* exige le graphe verrouillé `torch 2.9.1 + transformers 5.6.2[kernels] +
+> peft 0.19.1`, reproductible **uniquement via `uv sync`** contre `vendor/heretic/uv.lock`. Le
+> construire en local OOM → **à faire sur la bécane GPU**.
+
+## Architecture & docs
+
+- Conception & décisions : [`PLAN.md`](PLAN.md) · architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Schéma (Excalidraw) : [`docs/ablator_architecture.excalidraw`](docs/ablator_architecture.excalidraw)
+- Schéma JSON unifié : [`ablator/schema.py`](ablator/schema.py)
+
+## Gouvernance
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) ·
+  [`CHANGELOG.md`](CHANGELOG.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- **Licence :** propriétaire — cf. [`LICENSE`](LICENSE). Composants tiers :
+  [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+- **Nommage :** marque **ALBLATOR**, CLI **`alblator`**, package importable **`ablator`**.
+- **Dual-use :** recherche sécurité interne uniquement ; rester dans ton périmètre autorisé.

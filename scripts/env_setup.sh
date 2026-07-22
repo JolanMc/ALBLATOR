@@ -26,7 +26,7 @@ if [ -n "${HF_TOKEN:-}" ]; then
   export HUGGING_FACE_HUB_TOKEN="$HF_TOKEN"
   echo "✔ HF_TOKEN présent (${#HF_TOKEN} car.)"
 else
-  echo "❌ HF_TOKEN vide → les modèles gated (Qwen3-8B, Ministral-8B) échoueront à l'auth."
+  echo "ℹ  HF_TOKEN absent → OK sauf pour les modèles gated (Qwen3-8B/Ministral-8B) : cp .env.example .env."
 fi
 
 # 3. Secrets additionnels (optionnel) : sourcés SI lisibles par l'utilisateur courant.
@@ -77,9 +77,13 @@ if [ -z "${UV_DEFAULT_INDEX:-}${UV_INDEX_URL:-}" ]; then
   if [ -n "$_idx" ]; then
     export UV_DEFAULT_INDEX="$_idx" UV_INDEX_URL="$_idx" PIP_INDEX_URL="$_idx"
     echo "✔ uv/pip -> miroir interne ($_idx)"
+  elif [ -n "${HF_ENDPOINT:-}" ]; then
+    # miroir HF configuré => contexte entreprise : l'absence d'index PyPI est un vrai souci.
+    echo "⚠  miroir HF configuré mais aucun index PyPI interne → torch échouera derrière firewall."
+    echo "   Renseigne UV_DEFAULT_INDEX / PIP_INDEX_URL dans .env (URL du miroir Artifactory PyPI)."
   else
-    echo "⚠  aucun index PyPI interne détecté → uv ira sur PyPI public (firewall probable)."
-    echo "   Renseigne UV_DEFAULT_INDEX dans .env (URL du miroir Artifactory PyPI)."
+    # pas de miroir HF => machine perso : PyPI public est le comportement voulu.
+    echo "ℹ  PyPI public (machine perso). Pour un miroir interne : renseigne UV_DEFAULT_INDEX dans .env."
   fi
   unset _idx
 fi

@@ -15,6 +15,12 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
+# Charge .env + CA auto-détecté + index PyPI (idempotent). SANS ça, lancé seul, pip peut
+# échouer en TLS ("Could not find a suitable TLS CA certificate bundle") là où le CA n'est
+# pas au chemin par défaut. Les lanceurs le sourcent déjà ; on le refait ici par sûreté.
+# shellcheck disable=SC1091
+[ -f "$PROJECT_ROOT/scripts/env_setup.sh" ] && source "$PROJECT_ROOT/scripts/env_setup.sh"
+
 PY="${PYTHON:-python3.12}"
 command -v "$PY"  >/dev/null 2>&1 || { echo "❌ $PY introuvable (installe Python 3.12)"; exit 1; }
 

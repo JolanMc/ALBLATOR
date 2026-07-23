@@ -5,6 +5,11 @@
 #   - obliteratus : wheel local wheels/obliteratus-0.1.2-py3-none-any.whl (--find-links)
 # Aucun dossier vendor/ ni accès github.com requis.
 #
+# GPU vs CPU AUTO (une seule commande partout) :
+#   - bécane avec GPU NVIDIA (nvidia-smi) -> stack CUDA figée (comme avant).
+#   - PC Linux/macOS sans GPU            -> retire nvidia-*/triton + torch CPU (léger).
+#   Forcer : ABLATOR_CPU=1  ou  ABLATOR_GPU=1.
+#
 # Usage :
 #   bash scripts/reinstall_envs.sh                 # tous les envs
 #   bash scripts/reinstall_envs.sh erisforge       # un seul
@@ -24,6 +29,14 @@ cd "$PROJECT_ROOT"
 PY="${PYTHON:-python3.12}"
 command -v "$PY"  >/dev/null 2>&1 || { echo "❌ $PY introuvable (installe Python 3.12)"; exit 1; }
 
+# --- Mode CPU vs GPU (auto) -------------------------------------------------
+if [ "${ABLATOR_CPU:-0}" = "1" ]; then MODE=cpu
+elif [ "${ABLATOR_GPU:-0}" = "1" ]; then MODE=gpu
+elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then MODE=gpu
+else MODE=cpu
+fi
+echo "→ install mode : $MODE   (force via ABLATOR_CPU=1 / ABLATOR_GPU=1)"
+
 reinstall_env() {
   local name="$1"                       # erisforge | obliteratus
   local venv=".venv-${name}"
@@ -36,9 +49,26 @@ reinstall_env() {
   "$PY" -m venv "$venv"
   "$venv/bin/python" -m pip install --upgrade pip wheel >/dev/null
 
-  echo "=== [$name] pip install (versions figées, ~quelques min / plusieurs Go CUDA) ==="
   # --find-links wheels/ : fournit obliteratus (absent de PyPI) sans toucher au reste.
-  "$venv/bin/python" -m pip install --find-links "$PROJECT_ROOT/wheels" -r "$req"
+  if [ "$MODE" = "gpu" ]; then
+    echo "=== [$name] pip install GPU/CUDA (versions figées, plusieurs Go) ==="
+    "$venv/bin/python" -m pip install --find-links "$PROJECT_ROOT/wheels" -r "$req"
+  else
+    echo "=== [$name] pip install CPU (sans CUDA ; léger, quelques minutes) ==="
+    local torch_req rest_req torch_index=""
+    torch_req="$(mktemp)"; rest_req="$(mktemp)"
+    # torch/vision/audio : sur Linux le wheel PyPI par défaut est CUDA -> forcer l'index CPU
+    # officiel, SAUF si un miroir interne (entreprise) est configuré (il sert torch lui-même).
+    [ -z "${PIP_INDEX_URL:-}" ] && torch_index="--index-url https://download.pytorch.org/whl/cpu"
+    grep -iE  '^(torch|torchvision|torchaudio)==' "$req" > "$torch_req" || true
+    grep -viE '^(torch|torchvision|torchaudio|nvidia-[a-z0-9_.-]+|triton)==' "$req" > "$rest_req"
+    if [ -s "$torch_req" ]; then
+      # shellcheck disable=SC2086
+      "$venv/bin/python" -m pip install $torch_index -r "$torch_req"
+    fi
+    "$venv/bin/python" -m pip install --find-links "$PROJECT_ROOT/wheels" -r "$rest_req"
+    rm -f "$torch_req" "$rest_req"
+  fi
 
   echo "✅ [$name] prêt -> $venv/bin/python"
   echo

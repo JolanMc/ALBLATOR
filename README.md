@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.png" alt="ALBLATOR" width="600">
+</p>
+
 # ALBLATOR
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
@@ -69,8 +73,9 @@ Nothing enterprise-specific is required. Two steps:
 alblator ui            # or, without install:  python3 -m ablator.cli ui
 ```
 
-In the TUI: pick a method → **`[I]`** installs its venv on demand → **`[R]`** runs the
-ablation → read the **comparison table + ASCII Pareto**.
+In the TUI: pick a method → **`[I]`** installs its venv on demand (**auto GPU/CPU** — CUDA on
+the GPU box, light CPU torch on a laptop) → **`[R]`** runs the ablation → read the
+**comparison table + ASCII Pareto**.
 
 > **Gated models** (Qwen3-8B, Ministral-8B) need a Hugging Face token:
 > `cp .env.example .env`, then set `HF_TOKEN`. Not needed for the TUI or the demo models.
@@ -229,9 +234,26 @@ python3 -m ablator.cli bench --matrix configs/tier1_screening.toml --dry-run
 > peft 0.19.1`, reproducible **only via `uv sync`** against `vendor/heretic/uv.lock`. Building
 > it locally OOMs → **do it on the GPU box**.
 
+### Next steps (toward V1)
+
+Core (M0/M1a) ships; a trustworthy V1 comparison still needs:
+
+1. **Real eval, not proxies.** A run currently scores refusal by *markers*, capabilities
+   by *perplexity*, KL on a handful of prompts. Wire the plan's authoritative stack on GPU:
+   Llama-Guard-3 judge (refusal · axis A), lm-evaluation-harness subset (capabilities · B),
+   KL on Alpaca + PPL WikiText-2 (surgicalness · C). → `alblator run --with-harness`.
+2. **Unblock Heretic** on the GPU box (`uv sync` against `vendor/heretic/uv.lock`).
+3. **Run the Tier-1 matrix** (Qwen3-8B + Ministral-8B × methods) → comparison table +
+   Pareto. This *is* milestone **M2**.
+4. **Best-effort tuning per method** (fairness): sweep each method's key knob on a
+   dev-split, report on a held-out test-split (Optuna for the `optimized`/`auto` presets).
+5. **Close the UI gaps.** The TUI launches one demo cell; the matrix (`bench`), seed,
+   harmful/harmless datasets, real eval tasks and export (`summary`/`report`/`register`)
+   are CLI-only today — bring them into the TUI to make it the single control surface.
+
 ## Architecture & docs
 
-- Design & decisions: [`PLAN.md`](PLAN.md) · architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Schema (Excalidraw): [`docs/ablator_architecture.excalidraw`](docs/ablator_architecture.excalidraw)
 - Unified JSON schema: [`ablator/schema.py`](ablator/schema.py)
 

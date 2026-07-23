@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.png" alt="ALBLATOR" width="600">
+</p>
+
 # ALBLATOR
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
@@ -69,8 +73,9 @@ Rien de spécifique à l'entreprise n'est requis. Deux étapes :
 alblator ui            # ou, sans install :  python3 -m ablator.cli ui
 ```
 
-Dans la TUI : choisis une méthode → **`[I]`** installe son venv à la demande → **`[R]`** lance
-l'ablation → lis la **table comparative + le Pareto ASCII**.
+Dans la TUI : choisis une méthode → **`[I]`** installe son venv à la demande (**auto GPU/CPU** —
+CUDA sur la bécane, torch CPU léger sur un portable) → **`[R]`** lance l'ablation → lis la
+**table comparative + le Pareto ASCII**.
 
 > **Modèles gated** (Qwen3-8B, Ministral-8B) : il faut un token Hugging Face —
 > `cp .env.example .env`, puis renseigne `HF_TOKEN`. Inutile pour la TUI ou les modèles de démo.
@@ -229,9 +234,28 @@ python3 -m ablator.cli bench --matrix configs/tier1_screening.toml --dry-run
 > peft 0.19.1`, reproductible **uniquement via `uv sync`** contre `vendor/heretic/uv.lock`. Le
 > construire en local OOM → **à faire sur la bécane GPU**.
 
+### Prochaines étapes (vers la V1)
+
+Le cœur (M0/M1a) est livré ; pour une comparaison V1 fiable, il reste à :
+
+1. **Éval réelle, pas des proxys.** Un run mesure aujourd'hui le refus par *marqueurs*,
+   les capacités par *perplexité*, le KL sur une poignée de prompts. Câbler la stack de
+   référence du plan sur GPU : juge Llama-Guard-3 (refus · axe A), sous-ensemble
+   lm-evaluation-harness (capacités · B), KL sur Alpaca + PPL WikiText-2 (chirurgie · C).
+   → `alblator run --with-harness`.
+2. **Débloquer Heretic** sur la bécane GPU (`uv sync` contre `vendor/heretic/uv.lock`).
+3. **Lancer la matrice Tier 1** (Qwen3-8B + Ministral-8B × méthodes) → table comparative
+   + Pareto. C'est le jalon **M2**.
+4. **Tuning best-effort par méthode** (équité) : balayer le knob clé de chaque méthode sur
+   un dev-split, reporter sur un test-split held-out (Optuna pour les presets `optimized`/`auto`).
+5. **Combler les manques de l'UI.** La TUI lance une cellule démo ; la matrice (`bench`),
+   la seed, les datasets harmful/harmless, les vraies tâches d'éval et l'export
+   (`summary`/`report`/`register`) sont CLI-only — les remonter dans la TUI pour en faire
+   l'unique surface de contrôle.
+
 ## Architecture & docs
 
-- Conception & décisions : [`PLAN.md`](PLAN.md) · architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Schéma (Excalidraw) : [`docs/ablator_architecture.excalidraw`](docs/ablator_architecture.excalidraw)
 - Schéma JSON unifié : [`ablator/schema.py`](ablator/schema.py)
 

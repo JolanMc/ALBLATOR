@@ -38,3 +38,6 @@ vendor/
 
 # requirements Windows generes par reinstall_envs.bat (frozen sans triton/nvidia-*)
 requirements-frozen/*.windows.txt
+
+# Staging « à retirer » (recherche/pilotage/archive) — local seulement, jamais poussé
+_a_retirer/

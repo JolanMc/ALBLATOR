@@ -30,7 +30,7 @@ ablator = ["data/*.txt"]
 [tool.ruff]
 target-version = "py39"
 line-length = 100
-extend-exclude = ["vendor", "archive", ".claude", "wheels"]
+extend-exclude = ["vendor", "_a_retirer", ".claude", "wheels"]
 
 [tool.ruff.lint]
 # E/F = pyflakes+pycodestyle, I = isort, UP = pyupgrade.

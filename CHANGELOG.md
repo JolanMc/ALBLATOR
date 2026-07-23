@@ -15,6 +15,13 @@ Ce projet suit un versionnage sémantique.
 - Rebrand produit → **ALBLATOR** ; commande CLI renommée `ablator` → **`alblator`**
   (le package Python importable reste `ablator`).
 
+### Corrigé
+- Install backend Linux/macOS **auto GPU/CPU** (`reinstall_envs.sh`) : sur un PC sans GPU,
+  torch est installé en **CPU** (index PyTorch CPU) et les paquets `nvidia-*`/`triton` (CUDA)
+  sont retirés — l'install ne tente plus la stack CUDA (plusieurs Go) vouée à l'échec hors
+  bécane. Parité avec le `.bat` Windows ; bécane GPU inchangée. Forçage : `ABLATOR_CPU=1` /
+  `ABLATOR_GPU=1`. Vérifié de bout en bout (torch 2.5.1+cpu + ablation erisforge réelle).
+
 ## [0.0.1] — 2026
 
 ### Ajouté

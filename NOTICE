@@ -1,0 +1,36 @@
+ALBLATOR
+Copyright 2026 The ALBLATOR authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+--------------------------------------------------------------------------------
+Third-party components
+--------------------------------------------------------------------------------
+
+ALBLATOR orchestrates and benchmarks third-party abliteration methods. Each is
+installed into its own isolated virtual environment and invoked as a separate
+program; ALBLATOR does not incorporate their source into its own. See
+THIRD_PARTY_LICENSES.md for details.
+
+- ErisForge — MIT License — https://github.com/Tsadoq/ErisForge
+    A copy of the MIT-licensed wheel is vendored under wheels/ for offline
+    installation (firewall-friendly).
+
+- OBLITERATUS — GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+    — https://github.com/elder-plinius/OBLITERATUS
+    A copy of the wheel is vendored under wheels/ and redistributed unmodified as
+    mere aggregation. The full AGPL-3.0 license text is provided at
+    wheels/OBLITERATUS-LICENSE.txt. ALBLATOR remains a separate program that
+    invokes OBLITERATUS via subprocess; it is not a derivative work of it.
+
+- Heretic — https://github.com/p-e-w/heretic
+    Not vendored. Pulled from upstream at install time into its own venv.
+
+--------------------------------------------------------------------------------
+Responsible use
+--------------------------------------------------------------------------------
+
+ALBLATOR studies and benchmarks LLM "abliteration" (refusal-direction removal)
+techniques for AI-safety and security research. It wraps existing open-source
+methods and adds evaluation; it does not create new offensive capability. Use it
+within your authorized scope and applicable law.

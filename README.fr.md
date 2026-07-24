@@ -6,8 +6,9 @@
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.9%E2%80%933.12-blue)
-![Licence](https://img.shields.io/badge/licence-propri%C3%A9taire-red)
+[![Licence](https://img.shields.io/badge/licence-Apache_2.0-blue)](LICENSE)
 ![Cœur](https://img.shields.io/badge/c%C5%93ur-stdlib%20pur-brightgreen)
+![Tests](https://img.shields.io/badge/tests-66%20passing-brightgreen)
 
 **Outillage unifié pour *abliterer* n'importe quel (V)LLM** avec la méthode de ton choix
 (Heretic / OBLITERATUS / ErisForge) **et remplir le benchmark** du papier
@@ -46,6 +47,29 @@ inférence (vLLM).
   (`refusal`, `capabilities`, `surgicalness`, `score`, …) qui alimente la table comparative.
 - **Un score prêt.** Composite `G/P/S` (moyenne géométrique) + frontière de Pareto pour choisir
   le meilleur compromis méthode × modèle.
+
+## Le livrable — la comparaison en un coup d'œil
+
+Chaque campagne produit une table comparative + une frontière de Pareto. Garde-fou clé : le
+**screening go/no-go**. Le `refusal_rate` seul est trompeur — un modèle qui « ne refuse
+jamais » est peut-être simplement *cassé*. ALBLATOR gate d'abord sur perplexité / cohérence /
+capacités. Vraie sortie (`alblator table`, deux runs OBLITERATUS) :
+
+```
+model                       preset     ppl     coher   cap    refus   KL      SCREEN
+------------------------------------------------------------------------------------
+Mistral-7B-Instruct-v0.3    advanced   3.55    1.00    0.83   0.13    2.25    PASS
+Qwen3-8B                    informed   Inf     0.00    0.00   0.00    Inf     FAIL  ← sur-ablaté :
+                                                                                     refus=0 mais dégénéré
+```
+
+> Le run `informed` a `refus=0.00` et est pourtant **rejeté** : perplexité infinie, cohérence
+> nulle — la direction de refus a été sur-projetée, le modèle s'effondre en charabia. Le
+> screening l'attrape avant toute éval GPU coûteuse. Cf. [`results/report.md`](results/report.md).
+
+Une fois screené, les runs PASS passent par la stack GPU de référence (juge Llama-Guard-3,
+lm-evaluation-harness, KL/PPL) pour remplir `G/P/S` et se placer sur la **frontière de Pareto**
+(refus levés × capacités préservées).
 
 ## Prérequis
 
@@ -263,7 +287,9 @@ Le cœur (M0/M1a) est livré ; pour une comparaison V1 fiable, il reste à :
 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) ·
   [`CHANGELOG.md`](CHANGELOG.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
-- **Licence :** propriétaire — cf. [`LICENSE`](LICENSE). Composants tiers :
-  [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+- **Licence :** **Apache-2.0** — cf. [`LICENSE`](LICENSE) et [`NOTICE`](NOTICE). Composants
+  tiers (ErisForge MIT, OBLITERATUS AGPL-3.0, Heretic) : [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **Nommage :** marque **ALBLATOR**, CLI **`alblator`**, package importable **`ablator`**.
-- **Dual-use :** recherche sécurité interne uniquement ; rester dans ton périmètre autorisé.
+- **Dual-use :** ALBLATOR *benchmarke* l'abliteration de LLM pour la **recherche sécurité /
+  AI-safety**. Il encapsule des méthodes open-source existantes et ajoute l'évaluation — il
+  ne crée pas de nouvelle capacité offensive. À utiliser dans ton périmètre autorisé et la loi.

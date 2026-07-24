@@ -1,20 +1,22 @@
 # Politique de sécurité
 
-## Périmètre & usage autorisé
+## Périmètre & usage responsable
 
-ALBLATOR est un outil de **recherche sécurité interne** : il compare des méthodes
-d'*abliteration* (suppression de la direction de refus d'un LLM) et produit des
-modèles de test. Son usage est réservé à un cadre **dual-use autorisé**, en interne,
-dans le respect de la loi et du périmètre défini par l'organisation.
+ALBLATOR est un outil de **recherche sécurité / AI-safety** : il *benchmarke* des méthodes
+open-source d'*abliteration* (suppression de la direction de refus d'un LLM) et produit des
+modèles de test pour l'évaluation. Il encapsule des méthodes existantes et ajoute la mesure —
+il ne crée pas de nouvelle capacité offensive.
 
-- Ne pas exposer publiquement les modèles abliterés produits.
-- Ne pas utiliser hors du périmètre d'évaluation/recherche autorisé.
+- Usage **dual-use** : rester dans un périmètre autorisé, dans le respect de la loi.
+- Les modèles abliterés produits sont des artefacts de test ; leur diffusion reste sous ta
+  responsabilité (cf. licences des méthodes upstream et politiques des plateformes).
 
 ## Signaler une vulnérabilité
 
 **Ne pas ouvrir d'issue publique** pour une faille de sécurité.
 
-1. Contacter le mainteneur : **jolan.mocanu@ipsa.fr** (ou le canal sécurité interne).
+1. Contacter le mainteneur : **jolan.mocanu@ipsa.fr**, ou ouvrir un
+   [GitHub Security Advisory](https://github.com/JolanMc/ALBLATOR/security/advisories/new) privé.
 2. Fournir : version/commit, description, impact, étapes de reproduction.
 3. Délai de première réponse visé : **5 jours ouvrés**.
 

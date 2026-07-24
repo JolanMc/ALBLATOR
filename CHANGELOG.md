@@ -3,15 +3,21 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Ce projet suit un versionnage sémantique.
 
-## [Non publié]
+## [1.0.0] — 2026-07-24 — Première release publique
 
 ### Ajouté
-- Gouvernance repo : `LICENSE` (propriétaire), `SECURITY.md`, `CONTRIBUTING.md`,
-  `CODE_OF_CONDUCT.md`, `CODEOWNERS`, `THIRD_PARTY_LICENSES.md`, `docs/ARCHITECTURE.md`.
+- **Publication open-source** sous licence **Apache-2.0** (`LICENSE` + `NOTICE`).
+- Gouvernance repo : `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CODEOWNERS`,
+  `THIRD_PARTY_LICENSES.md`, `docs/ARCHITECTURE.md`.
 - CI GitHub Actions (lint ruff + tests unittest, Python 3.9→3.12), `.pre-commit-config.yaml`.
 - Templates issue/PR sous `.github/`.
+- README bilingue (EN/FR) enrichi : section « livrable » (table de screening réelle),
+  métadonnées `pyproject` complètes (classifiers, keywords, URLs).
 
 ### Modifié
+- **Relicence** : le dépôt passe de propriétaire à **Apache-2.0** pour la version publique.
+  Composants tiers tracés dans `THIRD_PARTY_LICENSES.md` (ErisForge **MIT**, OBLITERATUS
+  **AGPL-3.0** redistribué tel quel — agrégation, `wheels/OBLITERATUS-LICENSE.txt`).
 - Rebrand produit → **ALBLATOR** ; commande CLI renommée `ablator` → **`alblator`**
   (le package Python importable reste `ablator`).
 
